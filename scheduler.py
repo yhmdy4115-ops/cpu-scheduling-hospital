@@ -1,12 +1,3 @@
-"""The six CPU scheduling algorithms.
-
-Each one returns the schedule as a list of frames, one frame per time unit.
-A frame says who is at the counter and who is waiting, in the order the rule
-would serve them next. The Gantt blocks, the completion times and the waiting
-times are all worked out from those frames, so the picture on screen and the
-numbers in the table can never disagree.
-"""
-
 from __future__ import annotations
 
 from collections import deque
@@ -26,8 +17,8 @@ class Process:
 @dataclass(frozen=True)
 class Frame:
     time: int
-    running: Optional[str]          # None means the counter stood empty
-    waiting: Tuple[str, ...]        # customers in line, next one first
+    running: Optional[str]
+    waiting: Tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -59,7 +50,6 @@ class Schedule:
             self.turnaround[process.pid] = done - process.arrival
             self.waiting[process.pid] = self.turnaround[process.pid] - process.burst
 
-    # -- totals -------------------------------------------------------------
     @property
     def makespan(self) -> int:
         return len(self.frames)
@@ -108,7 +98,6 @@ class Schedule:
         return self.frames[moment]
 
     def remaining_at(self, moment: int, pid: str) -> int:
-        """How much of this process's burst is still to come from `moment` on."""
         return sum(1 for frame in self.frames[moment:] if frame.running == pid)
 
     def row(self, process: Process) -> dict:
@@ -145,9 +134,6 @@ def _line(pending: List[Process], clock: int, rank: Callable[[Process], tuple],
     return tuple(p.pid for p in sorted(ready, key=rank))
 
 
-# ---------------------------------------------------------------------------
-# Non-preemptive: the customer at the counter is served to the end.
-# ---------------------------------------------------------------------------
 def _non_preemptive(processes: List[Process], rank: Callable[[Process], tuple]) -> List[Frame]:
     pending = sorted(processes, key=lambda p: (p.arrival, p.order))
     frames: List[Frame] = []
@@ -177,9 +163,6 @@ def priority_non_preemptive(processes: List[Process]) -> List[Frame]:
     return _non_preemptive(processes, lambda p: (p.priority, p.arrival, p.order))
 
 
-# ---------------------------------------------------------------------------
-# Preemptive: the kitchen looks at the line again at every time unit.
-# ---------------------------------------------------------------------------
 def _preemptive(processes: List[Process],
                 rank: Callable[[Process, Dict[str, int]], tuple]) -> List[Frame]:
     remaining = {p.pid: p.burst for p in processes}
@@ -202,7 +185,6 @@ def _preemptive(processes: List[Process],
 
 
 def sjf_preemptive(processes: List[Process]) -> List[Frame]:
-    """Shortest remaining time first."""
     return _preemptive(processes, lambda p, remaining: (remaining[p.pid], p.arrival, p.order))
 
 
@@ -210,9 +192,6 @@ def priority_preemptive(processes: List[Process]) -> List[Frame]:
     return _preemptive(processes, lambda p, remaining: (p.priority, p.arrival, p.order))
 
 
-# ---------------------------------------------------------------------------
-# Round robin
-# ---------------------------------------------------------------------------
 def round_robin(processes: List[Process], quantum: int) -> List[Frame]:
     if quantum < 1:
         raise ValueError("the time quantum must be at least 1")
@@ -251,9 +230,6 @@ def round_robin(processes: List[Process], quantum: int) -> List[Frame]:
     return frames
 
 
-# ---------------------------------------------------------------------------
-# Registry used by the interface
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Algorithm:
     key: str

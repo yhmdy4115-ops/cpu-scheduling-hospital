@@ -1,9 +1,3 @@
-"""Team members shown on the start screen.
-
-The names are Arabic, so they are drawn from PNGs in assets/team/ that
-make_names.py generates from this file.
-"""
-
 TEAM = [
     ("يوسف حمدي ميخائيل فريد", "240100765"),
     ("محمود علي محمود بدران", "240100064"),

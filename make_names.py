@@ -1,11 +1,3 @@
-"""Draw the team names to PNG files.
-
-The setup screen blits these images because pygame cannot shape Arabic.
-Run this after changing a name in team.py:
-
-    python make_names.py
-"""
-
 import os
 import sys
 

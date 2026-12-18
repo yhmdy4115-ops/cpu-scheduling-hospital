@@ -105,21 +105,55 @@ The waiting room list in the side panel is drawn in the order the algorithm will
 patients next, and the Gantt strip shows exactly which patient held the treatment room
 at each minute.
 
-## Files
+## الملفات
 
-| File | Contents |
+المشروع مقسوم ستة أجزاء. الملفات اللي عليها الدرجة الحقيقية هي المحرّك، وشاشة الإدخال، وشاشة القسم، والنوتبوك - الباقي مساعد.
+
+### نقطة البداية
+
+| الملف | إيه اللي بيعمله |
 | --- | --- |
-| `main.py` | starts the program |
-| `game.py` | the window, the two screens, and the main loop |
-| `setup_screen.py` | the setup screen and all the input checking |
-| `er.py` | the emergency department simulation and the report |
-| `scheduler.py` | the six algorithms, the timeline, and the waiting/turnaround/completion times |
-| `ui.py` | buttons, text boxes, panels and the small drawing helpers |
-| `theme.py` | the colours and the layout constants |
-| `team.py` | the team names and student IDs |
-| `selftest.py` | checks the scheduling maths against hand-worked examples |
-| `demo.py` | the sample patients and the printout the notebook uses |
-| `CPU-Scheduling-Hospital.ipynb` | the walkthrough notebook |
+| `main.py` | بيفتح البرنامج، وبيقول للمستخدم ينزّل pygame إزاي لو مش موجود |
+
+### محرّك الجدولة (أهم جزء)
+
+| الملف | إيه اللي بيعمله |
+| --- | --- |
+| `scheduler.py` | الخوارزميات الستة نفسها، وبيحسب لكل مريض CT و TAT و WT، ومتوسطاتهم، وشريط الـ Gantt |
+
+### الشاشات والواجهة
+
+| الملف | إيه اللي بيعمله |
+| --- | --- |
+| `setup_screen.py` | شاشة البداية: الفريق، وعدد المرضى، وجدول الإدخال، واختيار الخوارزمية، وكل رسايل الخطأ |
+| `er.py` | قسم الطوارئ نفسه: حركة المرضى، وغرفة العلاج، والشريط الزمني، والتقرير النهائي |
+| `ui.py` | الأزرار وخانات الكتابة والبانلات - الحاجات اللي الشاشتين بيستخدموها |
+| `theme.py` | الألوان والمقاسات اللي الشكل كله مبني عليها |
+| `game.py` | الشباك والتنقل بين الشاشتين وحلقة الرسم |
+
+### ملفات مساعدة
+
+| الملف | إيه اللي بيعمله |
+| --- | --- |
+| `team.py` | أسماء الفريق وأرقامهم الجامعية - مكان واحد بس |
+| `make_names.py` | بيرسم الأسماء العربية صور جاهزة في `assets/team/`، لأن pygame مش بيوصل الحروف |
+| `assets/team/` | صور الأسماء الستة اللي شاشة البداية بتعرضها |
+| `demo.py` | المرضى اللي في النوتبوك ودالة طباعة الجدول |
+
+### النوتبوك
+
+| الملف | إيه اللي بيعمله |
+| --- | --- |
+| `CPU-Scheduling-Hospital.ipynb` | شرح خلية خلية: خلية لكل خوارزمية بتطبع الجدول والمتوسطات وترتيب الـ Gantt، وآخر خلية بتفتح البرنامج |
+
+### الاختبار والتوثيق
+
+| الملف | إيه اللي بيعمله |
+| --- | --- |
+| `selftest.py` | 18 اختبار على الأرقام المحسوبة بالإيد، بيتأكد إن المحرّك صح |
+| `requirements.txt` | المكتبة الوحيدة اللي البرنامج محتاجها |
+| `README.md` | الملف اللي بتقراه ده |
+| `screenshots/` | صور الشاشات اللي فوق |
 
 ## Team
 

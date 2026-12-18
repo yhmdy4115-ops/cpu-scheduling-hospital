@@ -1,5 +1,3 @@
-"""The start screen: who is on the team, how many patients, and the rule."""
-
 import os
 
 import pygame
@@ -59,7 +57,6 @@ class SetupScreen:
         self._layout()
         self.load_example(run_validation=False)
 
-    # -- layout -------------------------------------------------------------
     def _layout(self):
         left = INPUT_PANEL.x + 24
         self.count.rect = pygame.Rect(left, INPUT_PANEL.y + 92, 96, 40)
@@ -79,7 +76,6 @@ class SetupScreen:
             rect = pygame.Rect(ALGO_PANEL.x + 24 + column * 194, ALGO_PANEL.y + 52 + row * 88, 182, 76)
             self.cards[spec.key] = rect
 
-    # -- state --------------------------------------------------------------
     def count_value(self):
         return int(self.count.value) if self.count.value.isdigit() else 0
 
@@ -144,7 +140,6 @@ class SetupScreen:
     def update(self, dt):
         pass
 
-    # -- events -------------------------------------------------------------
     def handle(self, event):
         if event.type == pygame.MOUSEWHEEL:
             maximum = max(0, self.visible_count() - VISIBLE_ROWS)
@@ -221,7 +216,6 @@ class SetupScreen:
         self.error = ""
         self.error_field = None
 
-    # -- starting -----------------------------------------------------------
     def start(self):
         try:
             processes = self._collect()
@@ -288,7 +282,6 @@ class SetupScreen:
             processes.append(core.Process("P%d" % (index + 1), arrival, burst, priority, index))
         return processes
 
-    # -- drawing ------------------------------------------------------------
     def draw(self, surface):
         ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
         self.draw_header(surface)

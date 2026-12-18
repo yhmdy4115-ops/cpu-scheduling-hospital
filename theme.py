@@ -1,5 +1,3 @@
-"""Colours and sizes for the emergency department."""
-
 BG = (11, 13, 17)
 PANEL = (23, 27, 33)
 PANEL_LIGHT = (33, 39, 47)
@@ -48,7 +46,6 @@ def patient_color(index):
 
 
 def shade(color, amount):
-    """Lighten with a positive amount, darken with a negative one."""
     return tuple(max(0, min(255, int(channel + amount))) for channel in color)
 
 

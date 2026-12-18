@@ -1,5 +1,3 @@
-"""Small drawing and input helpers: fonts, buttons, text fields, panels."""
-
 import pygame
 
 import theme
@@ -21,7 +19,6 @@ class Fonts:
 
 
 class Text:
-    """Draws strings with a cached font and returns the rect it used."""
 
     def __init__(self, fonts):
         self.fonts = fonts
@@ -120,7 +117,6 @@ class Button:
 
 
 class TextField:
-    """A single line input that only accepts digits."""
 
     def __init__(self, rect, value="", limit=4, size=15, align="center"):
         self.rect = pygame.Rect(rect)
@@ -166,7 +162,6 @@ def progress(surface, rect, fraction, color, back=theme.FIELD):
 
 
 def vgradient(surface, rect, top_color, bottom_color, radius=0):
-    """Fill a rectangle with a smooth top-to-bottom gradient."""
     layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
     for y in range(rect.height):
         factor = y / float(max(1, rect.height - 1))
@@ -183,7 +178,6 @@ def mix(first, second, factor):
 
 
 def light_pool(surface, center, radius, color=(255, 214, 150), alpha=26):
-    """A soft round glow, drawn as a few fading rings."""
     glow = pygame.Surface((radius * 2, radius * 2), pygame.SRCALPHA)
     steps = 7
     for step in range(steps, 0, -1):
@@ -194,7 +188,6 @@ def light_pool(surface, center, radius, color=(255, 214, 150), alpha=26):
 
 
 def vignette(surface, rect, strength=120):
-    """Darken the edges of a rectangle so the middle reads as lit."""
     layer = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
     edge = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
     edge.fill((0, 0, 0, strength))

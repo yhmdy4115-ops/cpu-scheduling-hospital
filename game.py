@@ -1,5 +1,3 @@
-"""The application: one window, two screens, and the loop that runs them."""
-
 import pygame
 
 import theme
@@ -32,7 +30,6 @@ class App:
         self.setup = SetupScreen(self)
         self.screen = self.setup
 
-    # -- screens ------------------------------------------------------------
     def to_menu(self):
         self.screen = self.setup
 
@@ -47,7 +44,6 @@ class App:
         if isinstance(self.screen, EmergencyRoom):
             self.screen.show_results = False
 
-    # -- helpers used by both screens ---------------------------------------
     def number(self, value):
         if isinstance(value, float):
             text = "%.2f" % value
@@ -57,15 +53,14 @@ class App:
     def algorithm_note(self, key):
         notes = {
             "fcfs": "Whoever walked in first is served first.",
-            "sjf_np": "The shortest order goes next, and it is not interrupted.",
-            "sjf_p": "The shortest remaining order wins, so a quick one can jump in.",
+            "sjf_np": "The shortest treatment goes next, and it is not interrupted.",
+            "sjf_p": "The shortest remaining treatment wins, so a quick patient can jump in.",
             "prio_np": "The lowest priority number goes next, with no interruptions.",
-            "prio_p": "The lowest priority number wins, even mid order.",
+            "prio_p": "The lowest priority number wins, even mid treatment.",
             "rr": "One turn each, then back of the line.",
         }
         return notes[key]
 
-    # -- loop ---------------------------------------------------------------
     def _canvas_position(self, position):
         width, height = self.window.get_size()
         return (int(position[0] * theme.CANVAS_W / float(width)),

@@ -1,8 +1,3 @@
-"""Checks the scheduling numbers against results worked out by hand.
-
-Run it with:  python selftest.py
-"""
-
 import scheduler as core
 
 CASES = [

@@ -1,8 +1,3 @@
-"""Start the program.
-
-    python main.py
-"""
-
 import sys
 
 

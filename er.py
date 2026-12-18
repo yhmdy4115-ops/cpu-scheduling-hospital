@@ -1,6 +1,3 @@
-"""The emergency department: patients queue, the chosen rule picks who gets the
-treatment room, and the numbers fill in while the shift runs."""
-
 import math
 
 import pygame
@@ -27,7 +24,6 @@ WALL_BOTTOM = 410
 
 def patient(surface, x, feet_y, color, facing=1, bob=0.0, served=False, scale=1.0,
             walking=False, alpha=255, sitting=False):
-    """One patient: gown, head, arms, legs, and a triage band on the wrist."""
     width, height = int(84 * scale), int(168 * scale)
     layer = pygame.Surface((width, height), pygame.SRCALPHA)
     cx = width // 2
@@ -39,7 +35,6 @@ def patient(surface, x, feet_y, color, facing=1, bob=0.0, served=False, scale=1.
     if sitting:
         base = height - 26 - int(bob)
         pygame.draw.ellipse(layer, (0, 0, 0, 70), pygame.Rect(cx - 24, height - 12, 48, 10))
-        # legs forward from the seat, shins down
         pygame.draw.rect(layer, gown_dark, pygame.Rect(cx - 16, base - 22, 42, 16), border_radius=7)
         pygame.draw.rect(layer, gown_dark, pygame.Rect(cx + 14, base - 22, 14, 26), border_radius=6)
         body = pygame.Rect(cx - 18, base - 64, 38, 46)
@@ -67,7 +62,6 @@ def patient(surface, x, feet_y, color, facing=1, bob=0.0, served=False, scale=1.
     pygame.draw.circle(layer, (34, 28, 26), (cx + int(5 * scale), head_y - 1), max(1, int(2 * scale)))
     if walking:
         pygame.draw.arc(layer, gown_dark, pygame.Rect(cx - 7, head_y + 6, 14, 8), 3.4, 6.0, 2)
-    # triage band
     pygame.draw.rect(layer, color, pygame.Rect(cx + 15, (base - 22) if not sitting else (base - 40),
                                                9, 5), border_radius=2)
     if served:
@@ -78,7 +72,6 @@ def patient(surface, x, feet_y, color, facing=1, bob=0.0, served=False, scale=1.
 
 
 def doctor(surface, x, feet_y, busy, walking=False, facing=1):
-    """The doctor: white coat, stethoscope, and a chart in one hand."""
     width, height = 96, 190
     layer = pygame.Surface((width, height), pygame.SRCALPHA)
     cx = width // 2
@@ -101,7 +94,6 @@ def doctor(surface, x, feet_y, busy, walking=False, facing=1):
     pygame.draw.circle(layer, (40, 32, 28), (cx + 6, head_y), 2)
     pygame.draw.arc(layer, (150, 104, 84), pygame.Rect(cx - 7, head_y + 5, 14, 9), 3.3, 6.0, 2)
 
-    # stethoscope
     pygame.draw.arc(layer, (60, 70, 84), pygame.Rect(cx - 16, base - 96, 32, 40), 0.4, 2.7, 3)
     pygame.draw.circle(layer, (60, 70, 84), (cx + 13, base - 62), 4)
 
@@ -139,7 +131,6 @@ class EmergencyRoom:
         self.last_completed = set()
         self._build_buttons()
 
-    # -- buttons ------------------------------------------------------------
     def _build_buttons(self):
         self.buttons = {
             "pause": ui.Button((FOOTER.x, FOOTER.y + 4, 132, 44), "Pause", self.toggle_pause,
@@ -183,7 +174,6 @@ class EmergencyRoom:
     def open_results(self):
         self.show_results = True
 
-    # -- state --------------------------------------------------------------
     def current_frame(self):
         if self.finished:
             return None
@@ -233,7 +223,6 @@ class EmergencyRoom:
             return QUEUE_START + (QUEUE_SLOTS - 1) * QUEUE_STEP
         return DOOR_X - 70
 
-    # -- events -------------------------------------------------------------
     def handle(self, event):
         if self.show_results:
             if event.type == pygame.KEYDOWN:
@@ -267,7 +256,6 @@ class EmergencyRoom:
         elif event.key == pygame.K_TAB:
             self.open_results()
 
-    # -- drawing ------------------------------------------------------------
     def draw(self, surface):
         ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
         self.draw_header(surface)
@@ -313,7 +301,6 @@ class EmergencyRoom:
                        bold=True, anchor="center")
         self.text.draw(surface, "waiting room", (sign.x, sign.bottom + 8), size=11, color=theme.FAINT)
 
-        # wall clock showing the simulated minute
         clock = pygame.Rect(wall.x + 430, wall.y + 22, 62, 62)
         pygame.draw.circle(surface, (18, 22, 26), clock.center, 31)
         pygame.draw.circle(surface, (70, 80, 90), clock.center, 31, 3)
@@ -326,7 +313,6 @@ class EmergencyRoom:
                        (clock.centerx, clock.bottom + 6), size=11, color=theme.MUTED,
                        mono=True, anchor="midtop")
 
-        # triage legend
         legend_x = wall.right - 300
         self.text.draw(surface, "TRIAGE", (legend_x, wall.y + 24), size=10, color=theme.FAINT, bold=True)
         for row, (level, label) in enumerate(((1, "critical"), (2, "serious"), (3, "stable"))):
@@ -335,7 +321,6 @@ class EmergencyRoom:
             self.text.draw(surface, "%d %s" % (level, label), (legend_x + 18, y - 2), size=11,
                            color=theme.MUTED)
 
-        # whiteboard with the rule of the day
         board = pygame.Rect(wall.x + 186, wall.y + 88, 340, 100)
         ui.shadow(surface, board, 8, 5, 90)
         ui.vgradient(surface, board, (31, 38, 46), (24, 30, 37), radius=8)
@@ -350,7 +335,6 @@ class EmergencyRoom:
         self.text.draw(surface, "turnaround = arrival to discharge",
                        (board.x + 26, board.y + 78), size=11, color=theme.MUTED)
 
-        # doorway
         door = pygame.Rect(inner.x + 4, WALL_BOTTOM - 172, 92, 172)
         pygame.draw.rect(surface, (20, 24, 28), door,
                          border_top_left_radius=10, border_top_right_radius=10)
@@ -359,14 +343,12 @@ class EmergencyRoom:
         self.text.draw(surface, "ENTRANCE", (door.centerx, door.bottom + 8), size=10,
                        color=theme.FAINT, anchor="midtop")
 
-        # floor
         floor = pygame.Rect(inner.x, WALL_BOTTOM, inner.width, inner.bottom - WALL_BOTTOM)
         ui.vgradient(surface, floor, (36, 43, 51), (26, 31, 37))
         for y in range(WALL_BOTTOM + 24, floor.bottom, 24):
             pygame.draw.line(surface, (31, 37, 43), (inner.x, y), (inner.right, y), 2)
         pygame.draw.line(surface, (60, 70, 80), (inner.x, WALL_BOTTOM), (inner.right, WALL_BOTTOM), 3)
 
-        # waiting room chairs
         for slot in range(QUEUE_SLOTS):
             cx = QUEUE_START + slot * QUEUE_STEP
             back = pygame.Rect(cx - 30, FLOOR_Y - 96, 60, 38)
@@ -376,7 +358,6 @@ class EmergencyRoom:
             pygame.draw.rect(surface, (40, 47, 54), pygame.Rect(cx - 26, FLOOR_Y - 46, 8, 30), border_radius=3)
             pygame.draw.rect(surface, (40, 47, 54), pygame.Rect(cx + 18, FLOOR_Y - 46, 8, 30), border_radius=3)
 
-        # treatment bay
         bed = pygame.Rect(SERVED_X - 62, FLOOR_Y - 62, 168, 20)
         pygame.draw.rect(surface, (86, 96, 108), pygame.Rect(bed.x, bed.y + 18, bed.width, 8), border_radius=4)
         pygame.draw.rect(surface, (222, 228, 234), bed, border_radius=8)
@@ -386,7 +367,6 @@ class EmergencyRoom:
             pygame.draw.circle(surface, (52, 60, 70), (leg_x + 4, bed.bottom + 40), 6)
         pygame.draw.rect(surface, (60, 110, 150), pygame.Rect(bed.x + 96, bed.y + 2, 66, 16), border_radius=5)
 
-        # wall mounted vitals monitor above the bed
         screen = pygame.Rect(bed.x + 12, 232, 92, 56)
         pygame.draw.line(surface, (58, 66, 76), (screen.centerx, screen.bottom), (screen.centerx, bed.y - 8), 4)
         ui.rounded(surface, screen, 6, (12, 16, 20))
@@ -451,7 +431,6 @@ class EmergencyRoom:
             self._draw_bubble(surface, x, process, state)
 
     def _on_bed(self, surface, bed, process, color):
-        """The patient in the treatment room, lying under a blanket."""
         pillow = pygame.Rect(bed.x + 8, bed.y - 22, 46, 22)
         ui.rounded(surface, pillow, 7, (240, 244, 246))
         blanket = pygame.Rect(bed.x + 54, bed.y - 22, 108, 24)
@@ -695,7 +674,6 @@ class EmergencyRoom:
         self.text.draw(surface, self.app.number(self.schedule.avg_waiting), (card.x + 32 + 460, y),
                        size=13, color=theme.GREEN, mono=True, bold=True)
 
-        # a small copy of the finished Gantt
         strip = pygame.Rect(card.x + 32, y + 34, card.width - 64, 34)
         pygame.draw.rect(surface, theme.FIELD, strip, border_radius=5)
         total = max(1, self.schedule.makespan)
