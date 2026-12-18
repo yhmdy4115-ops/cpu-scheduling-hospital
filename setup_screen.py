@@ -11,6 +11,11 @@ from text import T
 MAX_PROCESSES = 20
 MAX_ARRIVAL = 9999
 MAX_BURST = 999
+# Triage is the three levels the legend and the README describe: 1 critical,
+# 2 serious, 3 stable. Anything else is refused, so the ward never has to draw
+# a patient with no triage colour.
+MAX_PRIORITY = 3
+FIELD_LIMITS = {"arrival": 4, "burst": 3, "priority": 1}
 VISIBLE_ROWS = 9
 ROW_H = 38
 
@@ -41,7 +46,8 @@ class SetupScreen:
         self.quantum = ui.TextField((0, 0, 96, 40), "2", limit=4, size=18)
         self.rows = []
         for _ in range(MAX_PROCESSES):
-            self.rows.append({name: ui.TextField((0, 0, COLUMN_W, 34), "", limit=4)
+            self.rows.append({name: ui.TextField((0, 0, COLUMN_W, 34), "",
+                                                 limit=FIELD_LIMITS[name])
                               for name in FIELDS})
         self.algorithm = "fcfs"
         self.scroll = 0
@@ -232,8 +238,7 @@ class SetupScreen:
         else:
             row, name = self.focus
             field = self.rows[row][name]
-            limit = {"arrival": 4, "burst": 3, "priority": 2}[name]
-            field.limit = limit
+            field.limit = FIELD_LIMITS[name]
             if field.handle(event):
                 self.error = ""
                 self.error_field = None
@@ -294,6 +299,23 @@ class SetupScreen:
                              (row, name))
         return value
 
+    def _read_priority(self, row):
+        """Triage is 1, 2 or 3 only, the three levels the legend shows."""
+        field = self.rows[row]["priority"]
+        text = field.value.strip()
+        who = "P%d" % (row + 1)
+        label = T("Priority")
+        if text == "":
+            raise FieldError(T("%s for %s is empty.") % (label, who), (row, "priority"))
+        if not text.isdigit():
+            raise FieldError(T("%s for %s must be a whole number.") % (label, who),
+                             (row, "priority"))
+        value = int(text)
+        if value < 1 or value > MAX_PRIORITY:
+            raise FieldError(T("%s for %s must be 1, 2 or 3.") % (label, who),
+                             (row, "priority"))
+        return value
+
     def _read_quantum(self):
         text = self.quantum.value.strip()
         if text == "":
@@ -321,7 +343,7 @@ class SetupScreen:
             burst = self._read(index, "burst", "Burst time", 1, MAX_BURST)
             priority = 0
             if spec.needs_priority:
-                priority = self._read(index, "priority", "Priority", 1, 99)
+                priority = self._read_priority(index)
             processes.append(core.Process("P%d" % (index + 1), arrival, burst, priority, index))
         return processes
 
