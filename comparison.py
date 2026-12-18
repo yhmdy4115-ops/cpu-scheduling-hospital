@@ -3,6 +3,7 @@ import pygame
 import scheduler as core
 import theme
 import ui
+from text import T
 
 LEFT = pygame.Rect(24, 92, 452, 620)
 RIGHT = pygame.Rect(492, 92, 764, 620)
@@ -45,9 +46,9 @@ class ComparisonScreen:
             self.cards[spec.key] = pygame.Rect(LEFT.x + 16, LEFT.y + CARD_TOP + index * CARD_STEP,
                                                LEFT.width - 32, CARD_H)
         self.buttons = {
-            "back": ui.Button((FOOTER.x + 16, FOOTER.y + 6, 200, 44), "Back to the report",
+            "back": ui.Button((FOOTER.x + 16, FOOTER.y + 6, 200, 44), T("Back to the report"),
                               self.back, style="ghost", size=15),
-            "menu": ui.Button((FOOTER.x + 232, FOOTER.y + 6, 168, 44), "New shift",
+            "menu": ui.Button((FOOTER.x + 232, FOOTER.y + 6, 168, 44), T("New shift"),
                               self.to_menu, style="primary", size=15),
         }
 
@@ -97,7 +98,7 @@ class ComparisonScreen:
         pass
 
     def draw(self, surface):
-        ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
+        ui.vgradient(surface, surface.get_rect(), theme.BG_TOP, theme.BG_BOTTOM)
         self.draw_header(surface)
         self.draw_list(surface)
         self.draw_detail(surface)
@@ -105,13 +106,15 @@ class ComparisonScreen:
 
     def draw_header(self, surface):
         count = len(self.patients)
-        self.text.draw(surface, "CPU Scheduling GUI", (40, 26), size=34, color=theme.TEXT, bold=True)
-        self.text.draw(surface, "Comparison: the same %d patient%s through all six algorithms" %
-                       (count, "" if count == 1 else "s"),
+        self.text.draw(surface, T("CPU Scheduling GUI"), (40, 26), size=34, color=theme.TEXT, bold=True)
+        self.text.draw(surface, (T("Comparison: the same %d patients through all six algorithms")
+                                 if count != 1 else
+                                 T("Comparison: the same %d patient through all six algorithms"))
+                       % count,
                        (42, 68), size=15, color=theme.MUTED)
-        self.text.draw(surface, "Operating Systems project", (theme.CANVAS_W - 40, 30), size=13,
+        self.text.draw(surface, T("Operating Systems project"), (theme.CANVAS_W - 40, 30), size=13,
                        color=theme.FAINT, anchor="topright")
-        self.text.draw(surface, "lowest average waiting is marked",
+        self.text.draw(surface, T("lowest average waiting is marked"),
                        (theme.CANVAS_W - 40, 50), size=13, color=theme.FAINT, anchor="topright")
 
     def pill(self, surface, x, y, label, color):
@@ -124,7 +127,7 @@ class ComparisonScreen:
     def draw_list(self, surface):
         ui.panel(surface, LEFT)
         x = LEFT.x + 20
-        self.text.heading(surface, "Average waiting", (x, LEFT.y + 18), LEFT.width - 40, theme.FAINT)
+        self.text.heading(surface, T("Average waiting"), (x, LEFT.y + 18), LEFT.width - 40, theme.FAINT)
         best = self.best_keys()
 
         for index, spec in enumerate(core.ALGORITHMS):
@@ -137,42 +140,42 @@ class ComparisonScreen:
                 ui.vgradient(surface, rect, theme.shade(tint, -108), theme.shade(tint, -132), radius=12)
                 ui.rounded(surface, rect, 12, tint, 2)
             else:
-                ui.vgradient(surface, rect, (26, 31, 38), (20, 24, 30), radius=12)
+                ui.vgradient(surface, rect, theme.CARD_TOP, theme.CARD_BOTTOM, radius=12)
                 ui.rounded(surface, rect, 12, theme.LINE_SOFT, 1)
-            pygame.draw.rect(surface, tint, pygame.Rect(rect.x, rect.y + 12, 4, rect.height - 24),
+            ui.rect(surface, tint, pygame.Rect(rect.x, rect.y + 12, 4, rect.height - 24),
                              border_radius=2)
 
             badge = pygame.Rect(rect.x + 16, rect.y + 14, 24, 24)
-            pygame.draw.circle(surface, tint if chosen else theme.shade(tint, -70), badge.center, 12)
+            ui.circle(surface, tint if chosen else theme.shade(tint, -70), badge.center, 12)
             self.text.draw(surface, str(index + 1), badge.center, size=13,
-                           color=(16, 20, 24) if chosen else theme.TEXT, bold=True, anchor="center")
+                           color=theme.BADGE_ON if chosen else theme.BADGE_TEXT, bold=True, anchor="center")
 
-            name_color = (16, 22, 28) if chosen else theme.TEXT
-            sub_color = (34, 46, 56) if chosen else theme.FAINT
+            name_color = theme.CARD_TEXT if chosen else theme.TEXT
+            sub_color = theme.CARD_SUBTEXT if chosen else theme.FAINT
             label = spec.short + ("  q=%d" % self.quantum if spec.needs_quantum else "")
             self.text.draw(surface, label, (rect.x + 48, rect.y + 10), size=15,
                            color=name_color, bold=True)
-            self.text.draw(surface, "avg turnaround %s" % self.app.number(schedule.avg_turnaround),
+            self.text.draw(surface, T("avg turnaround %s") % self.app.number(schedule.avg_turnaround),
                            (rect.x + 48, rect.y + 31), size=11, color=sub_color)
             self.text.draw(surface, self.app.number(schedule.avg_waiting),
                            (rect.right - 16, rect.y + 2), size=22,
-                           color=(16, 22, 28) if chosen else theme.GREEN, bold=True, mono=True,
+                           color=theme.CARD_TEXT if chosen else theme.GREEN, bold=True, mono=True,
                            anchor="topright")
-            self.text.draw(surface, "avg waiting", (rect.right - 16, rect.y + 31), size=10,
+            self.text.draw(surface, T("avg waiting"), (rect.right - 16, rect.y + 31), size=10,
                            color=sub_color, anchor="topright")
 
             px = rect.x + 48
             if spec.key == self.ran:
-                px = self.pill(surface, px, rect.y + 52, "you ran this", theme.AMBER)
+                px = self.pill(surface, px, rect.y + 52, T("you ran this"), theme.ACCENT)
             if spec.key in best:
-                self.pill(surface, px, rect.y + 52, "lowest waiting", theme.GREEN)
+                self.pill(surface, px, rect.y + 52, T("lowest waiting"), theme.GREEN)
 
-        note = ("Priorities are 0 for every patient, so both priority algorithms fall back to "
-                "arrival order." if self.flat_priorities else
-                "Priority algorithms use the priority numbers from the shift you ran.")
+        note = (T("Priorities are 0 for every patient, so both priority algorithms fall back "
+                  "to arrival order.") if self.flat_priorities else
+                T("Priority algorithms use the priority numbers from the shift you ran."))
         for index, line in enumerate(self.text.wrap(note, LEFT.width - 40, 11)[:2]):
             self.text.draw(surface, line, (x, LEFT.bottom - 46 + index * 16), size=11,
-                           color=theme.AMBER if self.flat_priorities else theme.FAINT)
+                           color=theme.ACCENT if self.flat_priorities else theme.FAINT)
 
     def draw_detail(self, surface):
         ui.panel(surface, RIGHT)
@@ -180,35 +183,35 @@ class ComparisonScreen:
         spec = core.algorithm(self.selected)
         schedule = self.schedules[self.selected]
 
-        self.text.heading(surface, "Patient table", (x, RIGHT.y + 18), RIGHT.width - 40, theme.FAINT)
+        self.text.heading(surface, T("Patient table"), (x, RIGHT.y + 18), RIGHT.width - 40, theme.FAINT)
         self.text.draw(surface, spec.short, (x, RIGHT.y + 40), size=22, color=theme.TEXT, bold=True)
-        source = ("this is the shift you just ran" if self.selected == self.ran
-                  else "you did not run this one, so it is computed here")
-        self.text.draw(surface, "same patients, %s" % source, (x, RIGHT.y + 68), size=11,
+        source = (T("this is the shift you just ran") if self.selected == self.ran
+                  else T("you did not run this one, so it is computed here"))
+        self.text.draw(surface, T("same patients, %s") % source, (x, RIGHT.y + 68), size=11,
                        color=theme.FAINT)
 
         self.stat(surface, pygame.Rect(RIGHT.right - 268, RIGHT.y + 34, 118, 48),
-                  "avg turnaround", self.app.number(schedule.avg_turnaround))
+                  T("avg turnaround"), self.app.number(schedule.avg_turnaround))
         self.stat(surface, pygame.Rect(RIGHT.right - 140, RIGHT.y + 34, 118, 48),
-                  "avg waiting", self.app.number(schedule.avg_waiting))
+                  T("avg waiting"), self.app.number(schedule.avg_waiting))
 
         header_y = RIGHT.y + 100
         for label, offset in COLUMNS:
             anchor = "topright" if offset else "topleft"
             position = (x + offset + (46 if offset else 0), header_y)
-            self.text.draw(surface, label, position, size=11, color=theme.FAINT, bold=True,
+            self.text.draw(surface, T(label), position, size=11, color=theme.FAINT, bold=True,
                            anchor=anchor)
-        pygame.draw.line(surface, theme.LINE_SOFT, (x, header_y + 18), (RIGHT.right - 20, header_y + 18))
+        ui.line(surface, theme.LINE_SOFT, (x, header_y + 18), (RIGHT.right - 20, header_y + 18))
 
         rows = schedule.rows()
         step = 22 if len(rows) <= 16 else 18
         y = header_y + 26
         for index, row in enumerate(rows):
             if index % 2 == 1:
-                pygame.draw.rect(surface, theme.PANEL_LIGHT,
+                ui.rect(surface, theme.PANEL_LIGHT,
                                  pygame.Rect(x - 6, y - 4, RIGHT.width - 28, step), border_radius=4)
             color = self.colors.get(row["pid"], theme.patient_color(index))
-            pygame.draw.rect(surface, color, pygame.Rect(x, y + 3, 5, 10), border_radius=2)
+            ui.rect(surface, color, pygame.Rect(x, y + 3, 5, 10), border_radius=2)
             self.text.draw(surface, row["pid"], (x + 12, y), size=12, color=theme.TEXT, mono=True)
             for key, offset in (("arrival", 104), ("burst", 204), ("completion", 324),
                                 ("turnaround", 474), ("waiting", 624)):
@@ -217,16 +220,16 @@ class ComparisonScreen:
             y += step
 
         y += 6
-        pygame.draw.line(surface, theme.LINE, (x, y), (RIGHT.right - 20, y))
+        ui.line(surface, theme.LINE, (x, y), (RIGHT.right - 20, y))
         y += 10
-        self.text.draw(surface, "Average", (x + 12, y), size=13, color=theme.MUTED)
+        self.text.draw(surface, T("Average"), (x + 12, y), size=13, color=theme.MUTED)
         self.text.draw(surface, self.app.number(schedule.avg_turnaround), (x + 474 + 46, y),
                        size=13, color=theme.GREEN, mono=True, bold=True, anchor="topright")
         self.text.draw(surface, self.app.number(schedule.avg_waiting), (x + 624 + 46, y),
                        size=13, color=theme.GREEN, mono=True, bold=True, anchor="topright")
 
         strip = pygame.Rect(x, y + 34, RIGHT.width - 40, 30)
-        pygame.draw.rect(surface, theme.FIELD, strip, border_radius=5)
+        ui.rect(surface, theme.FIELD, strip, border_radius=5)
         total = max(1, schedule.makespan)
         scale = strip.width / float(total)
         for segment in schedule.segments:
@@ -236,11 +239,11 @@ class ComparisonScreen:
             ui.rounded(surface, rect, 3,
                        self.colors.get(segment.pid, theme.patient_color(self.pid_index(segment.pid))))
 
-        stats = "CPU busy %d%%   ·   total time %d   ·   idle %d   ·   switches %d" % (
+        stats = T("CPU busy %d%%   ·   total time %d   ·   idle %d   ·   switches %d") % (
             round(schedule.utilisation * 100), schedule.makespan, schedule.idle_time,
             schedule.context_switches)
         self.text.draw(surface, stats, (x, strip.bottom + 12), size=12, color=theme.MUTED)
-        self.text.draw(surface, "waiting = turnaround - burst   ·   turnaround = completion - arrival",
+        self.text.draw(surface, T("waiting = turnaround - burst   ·   turnaround = completion - arrival"),
                        (x, strip.bottom + 32), size=11, color=theme.FAINT)
 
         lines = self.text.wrap(self.app.algorithm_note(spec.key), RIGHT.width - 68, 12)[:3]
@@ -248,7 +251,7 @@ class ComparisonScreen:
         if RIGHT.bottom - 16 - (strip.bottom + 56) > height:
             box = pygame.Rect(x, strip.bottom + 56, RIGHT.width - 40, height)
             ui.rounded(surface, box, 10, theme.PANEL_LIGHT, 1, theme.LINE_SOFT)
-            self.text.draw(surface, "HOW THIS ONE CHOOSES", (box.x + 14, box.y + 12), size=10,
+            self.text.draw(surface, T("HOW THIS ONE CHOOSES"), (box.x + 14, box.y + 12), size=10,
                            color=theme.AMBER, bold=True)
             for index, line in enumerate(lines):
                 self.text.draw(surface, line, (box.x + 14, box.y + 30 + index * 16), size=12,
@@ -270,5 +273,5 @@ class ComparisonScreen:
         ui.panel(surface, FOOTER, fill=theme.PANEL)
         for button in self.buttons.values():
             button.draw(surface, self.text)
-        self.text.draw(surface, "click a row or press 1-6 to switch   ·   Esc goes back to the report",
+        self.text.draw(surface, T("click a row or press 1-6 to switch   ·   Esc goes back to the report"),
                        (FOOTER.right - 16, FOOTER.y + 16), size=12, color=theme.FAINT, anchor="topright")

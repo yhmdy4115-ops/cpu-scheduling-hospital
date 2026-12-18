@@ -6,6 +6,7 @@ import scheduler as core
 import team
 import theme
 import ui
+from text import T
 
 MAX_PROCESSES = 20
 MAX_ARRIVAL = 9999
@@ -52,9 +53,9 @@ class SetupScreen:
         self.cards = {}
         self.names = {}
         self.buttons = {
-            "start": ui.Button((0, 0, 0, 0), "Start shift", self.start, size=18),
-            "example": ui.Button((0, 0, 0, 0), "Example", self.load_example, style="ghost"),
-            "clear": ui.Button((0, 0, 0, 0), "Clear", self.clear, style="quiet"),
+            "start": ui.Button((0, 0, 0, 0), T("Start shift"), self.start, size=18),
+            "example": ui.Button((0, 0, 0, 0), T("Example"), self.load_example, style="ghost"),
+            "clear": ui.Button((0, 0, 0, 0), T("Clear"), self.clear, style="quiet"),
         }
         self._layout()
         self.load_example(run_validation=False)
@@ -280,36 +281,38 @@ class SetupScreen:
         field = self.rows[row][name]
         text = field.value.strip()
         who = "P%d" % (row + 1)
+        label = T(label)
         if text == "":
-            raise FieldError("%s for %s is empty." % (label, who), (row, name))
+            raise FieldError(T("%s for %s is empty.") % (label, who), (row, name))
         if not text.isdigit():
-            raise FieldError("%s for %s must be a whole number." % (label, who), (row, name))
+            raise FieldError(T("%s for %s must be a whole number.") % (label, who), (row, name))
         value = int(text)
         if value < lowest:
-            raise FieldError("%s for %s must be at least %d." % (label, who, lowest), (row, name))
+            raise FieldError(T("%s for %s must be at least %d.") % (label, who, lowest), (row, name))
         if value > highest:
-            raise FieldError("%s for %s is too large (the limit is %d)." % (label, who, highest), (row, name))
+            raise FieldError(T("%s for %s is too large (the limit is %d).") % (label, who, highest),
+                             (row, name))
         return value
 
     def _read_quantum(self):
         text = self.quantum.value.strip()
         if text == "":
-            raise FieldError("The time quantum is empty.", ("quantum", None))
+            raise FieldError(T("The time quantum is empty."), ("quantum", None))
         value = int(text)
         if value < 1:
-            raise FieldError("The time quantum must be at least 1.", ("quantum", None))
+            raise FieldError(T("The time quantum must be at least 1."), ("quantum", None))
         if value > MAX_BURST:
-            raise FieldError("The time quantum is too large (the limit is %d)." % MAX_BURST,
+            raise FieldError(T("The time quantum is too large (the limit is %d).") % MAX_BURST,
                              ("quantum", None))
         return value
 
     def _collect(self):
         count = self.count_value()
         if count < 1:
-            raise FieldError("How many patients? Type a number from 1 to %d." % MAX_PROCESSES,
+            raise FieldError(T("How many patients? Type a number from 1 to %d.") % MAX_PROCESSES,
                              ("count", None))
         if count > MAX_PROCESSES:
-            raise FieldError("The department holds at most %d patients." % MAX_PROCESSES,
+            raise FieldError(T("The department holds at most %d patients.") % MAX_PROCESSES,
                              ("count", None))
         spec = core.algorithm(self.algorithm)
         processes = []
@@ -324,7 +327,7 @@ class SetupScreen:
 
     def draw(self, surface):
         self._place_fields()
-        ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
+        ui.vgradient(surface, surface.get_rect(), theme.BG_TOP, theme.BG_BOTTOM)
         self.draw_header(surface)
         self.draw_team(surface)
         self.draw_legend(surface)
@@ -332,26 +335,24 @@ class SetupScreen:
         self.draw_algorithms(surface)
 
     def draw_header(self, surface):
-        self.text.draw(surface, "CPU Scheduling GUI", (40, 26), size=34, color=theme.TEXT, bold=True)
-        self.text.draw(surface, "Emergency Department: every patient is a process, every treatment is a burst",
+        self.text.draw(surface, T("CPU Scheduling GUI"), (40, 26), size=34, color=theme.TEXT, bold=True)
+        self.text.draw(surface, T("Emergency Department: every patient is a process, every treatment is a burst"),
                        (42, 68), size=15, color=theme.MUTED)
-        self.text.draw(surface, "Operating Systems project", (CANVAS_RIGHT, 30), size=13,
+        self.text.draw(surface, T("Operating Systems project"), (CANVAS_RIGHT, 30), size=13,
                        color=theme.FAINT, anchor="topright")
-        self.text.draw(surface, "six CPU scheduling algorithms", (CANVAS_RIGHT, 50), size=13,
+        self.text.draw(surface, T("six CPU scheduling algorithms"), (CANVAS_RIGHT, 50), size=13,
                        color=theme.FAINT, anchor="topright")
 
     def draw_team(self, surface):
         ui.panel(surface, TEAM_PANEL)
-        self.text.heading(surface, "Team", (TEAM_PANEL.x + 20, TEAM_PANEL.y + 18),
+        self.text.heading(surface, T("Team"), (TEAM_PANEL.x + 20, TEAM_PANEL.y + 18),
                           TEAM_PANEL.width - 40, theme.FAINT)
         y = TEAM_PANEL.y + 52
         right = TEAM_PANEL.right - 18
         for index, (name, student_id) in enumerate(team.TEAM):
-            dot = theme.AMBER if index == 0 else theme.LINE
-            pygame.draw.circle(surface, dot, (TEAM_PANEL.x + 26, y + 12), 3)
             image = self.name_image(index)
             if image is not None:
-                surface.blit(image, (right - image.get_width(), y))
+                ui.blit(surface, image, (right - image.get_width(), y))
             else:
                 self.text.draw(surface, name, (right, y), size=15, color=theme.TEXT,
                                anchor="topright")
@@ -362,8 +363,9 @@ class SetupScreen:
             y += 52
 
     def name_image(self, index):
-        if index in self.names:
-            return self.names[index]
+        key = (index, theme.MODE)
+        if key in self.names:
+            return self.names[key]
         path = os.path.join(HERE, "assets", "team", "member%d.png" % (index + 1))
         image = None
         if os.path.exists(path):
@@ -371,46 +373,49 @@ class SetupScreen:
                 image = pygame.image.load(path).convert_alpha()
             except pygame.error:
                 image = None
-        self.names[index] = image
+        if image is not None and theme.MODE == "light":
+            # the name images are white letters, so tint them for a light screen
+            image.fill(theme.TEXT + (255,), special_flags=pygame.BLEND_RGBA_MULT)
+        self.names[key] = image
         return image
 
     def draw_legend(self, surface):
         ui.panel(surface, LEGEND_PANEL)
-        self.text.heading(surface, "How it works", (LEGEND_PANEL.x + 20, LEGEND_PANEL.y + 18),
+        self.text.heading(surface, T("How it works"), (LEGEND_PANEL.x + 20, LEGEND_PANEL.y + 18),
                           LEGEND_PANEL.width - 40, theme.FAINT)
         lines = [
-            ("Arrival time", "when the patient walks in"),
-            ("Burst time", "how long the treatment takes"),
-            ("The algorithm", "decides who is treated next"),
+            (T("Arrival time"), T("when the patient walks in")),
+            (T("Burst time"), T("how long the treatment takes")),
+            (T("The algorithm"), T("decides who is treated next")),
         ]
         y = LEGEND_PANEL.y + 56
         for head, body in lines:
-            self.text.draw(surface, head, (LEGEND_PANEL.x + 20, y), size=13, color=theme.AMBER)
+            self.text.draw(surface, head, (LEGEND_PANEL.x + 20, y), size=13, color=theme.ACCENT)
             self.text.draw(surface, body, (LEGEND_PANEL.x + 20, y + 18), size=12, color=theme.MUTED)
             y += 46
-        self.text.draw(surface, "Wait, turnaround and completion", (LEGEND_PANEL.x + 20, LEGEND_PANEL.bottom - 56),
+        self.text.draw(surface, T("Wait, turnaround and completion"), (LEGEND_PANEL.x + 20, LEGEND_PANEL.bottom - 56),
                        size=12, color=theme.FAINT)
-        self.text.draw(surface, "times are shown for every patient.", (LEGEND_PANEL.x + 20, LEGEND_PANEL.bottom - 40),
+        self.text.draw(surface, T("times are shown for every patient."), (LEGEND_PANEL.x + 20, LEGEND_PANEL.bottom - 40),
                        size=12, color=theme.FAINT)
 
     def draw_inputs(self, surface):
         ui.panel(surface, INPUT_PANEL)
         x = INPUT_PANEL.x + 24
-        self.text.heading(surface, "Patients", (x, INPUT_PANEL.y + 18), INPUT_PANEL.width - 48)
+        self.text.heading(surface, T("Patients"), (x, INPUT_PANEL.y + 18), INPUT_PANEL.width - 48)
 
-        self.text.draw(surface, "How many patients?", (x, INPUT_PANEL.y + 60), size=14, color=theme.MUTED)
-        self.text.draw(surface, "type a number from 1 to %d" % MAX_PROCESSES,
+        self.text.draw(surface, T("How many patients?"), (x, INPUT_PANEL.y + 60), size=14, color=theme.MUTED)
+        self.text.draw(surface, T("type a number from 1 to %d") % MAX_PROCESSES,
                        (x + 156, INPUT_PANEL.y + 63), size=12, color=theme.FAINT)
         self.count.focused = self.focus == ("count", None)
         self.count.draw(surface, self.text, error=self.error_field == ("count", None))
 
         header_y = INPUT_PANEL.y + 154
-        self.text.draw(surface, "#", (x, header_y), size=11, color=theme.FAINT, bold=True)
+        self.text.draw(surface, T("#"), (x, header_y), size=11, color=theme.FAINT, bold=True)
         for name in FIELDS:
             if name == "priority" and not core.algorithm(self.algorithm).needs_priority:
                 continue
             rect = pygame.Rect(x + COLUMN_X[name], header_y - 2, COLUMN_W, 18)
-            self.text.draw(surface, HEADINGS[name].upper(), rect.center, size=11,
+            self.text.draw(surface, T(HEADINGS[name]).upper(), rect.center, size=11,
                            color=theme.FAINT, bold=True, anchor="center")
 
         top = INPUT_PANEL.y + 184
@@ -420,10 +425,10 @@ class SetupScreen:
                 break
             y = top + position * ROW_H
             if index % 2 == 0:
-                pygame.draw.rect(surface, theme.PANEL_LIGHT,
+                ui.rect(surface, theme.PANEL_LIGHT,
                                  pygame.Rect(x - 10, y - 5, INPUT_PANEL.width - 28, ROW_H - 4),
                                  border_radius=6)
-            self.text.draw(surface, "P%d" % (index + 1), (x + 4, y + 8), size=13,
+            self.text.draw(surface, T("P%d") % (index + 1), (x + 4, y + 8), size=13,
                            color=theme.MUTED, mono=True)
             for name in FIELDS:
                 if name == "priority" and not core.algorithm(self.algorithm).needs_priority:
@@ -436,11 +441,11 @@ class SetupScreen:
         if self.visible_count() > VISIBLE_ROWS:
             track = pygame.Rect(INPUT_PANEL.right - 18, top - 4, 4, VISIBLE_ROWS * ROW_H - 8)
             self.scroll_track = track.inflate(10, 0)
-            pygame.draw.rect(surface, theme.LINE_SOFT, track, border_radius=2)
+            ui.rect(surface, theme.LINE_SOFT, track, border_radius=2)
             span = VISIBLE_ROWS / float(self.visible_count())
             height = max(24, int(track.height * span))
             offset = int((track.height - height) * self.scroll / float(self.visible_count() - VISIBLE_ROWS))
-            pygame.draw.rect(surface, theme.FAINT,
+            ui.rect(surface, theme.FAINT,
                              pygame.Rect(track.x, track.y + offset, track.width, height),
                              border_radius=2)
 
@@ -453,7 +458,7 @@ class SetupScreen:
     def draw_algorithms(self, surface):
         ui.panel(surface, ALGO_PANEL)
         x = ALGO_PANEL.x + 24
-        self.text.heading(surface, "Algorithm", (x, ALGO_PANEL.y + 18), ALGO_PANEL.width - 48)
+        self.text.heading(surface, T("Algorithm"), (x, ALGO_PANEL.y + 18), ALGO_PANEL.width - 48)
 
         families = {
             "fcfs": (86, 178, 214),
@@ -472,38 +477,38 @@ class SetupScreen:
                 ui.vgradient(surface, rect, theme.shade(tint, -108), theme.shade(tint, -132), radius=12)
                 ui.rounded(surface, rect, 12, tint, 2)
             else:
-                ui.vgradient(surface, rect, (26, 31, 38), (20, 24, 30), radius=12)
+                ui.vgradient(surface, rect, theme.CARD_TOP, theme.CARD_BOTTOM, radius=12)
                 ui.rounded(surface, rect, 12, theme.LINE_SOFT, 1)
-            pygame.draw.rect(surface, tint, pygame.Rect(rect.x, rect.y + 12, 4, rect.height - 24),
+            ui.rect(surface, tint, pygame.Rect(rect.x, rect.y + 12, 4, rect.height - 24),
                              border_radius=2)
             badge = pygame.Rect(rect.x + 16, rect.y + 16, 24, 24)
-            pygame.draw.circle(surface, tint if chosen else theme.shade(tint, -70), badge.center, 12)
+            ui.circle(surface, tint if chosen else theme.shade(tint, -70), badge.center, 12)
             self.text.draw(surface, str(index + 1), badge.center, size=13,
-                           color=(16, 20, 24) if chosen else theme.TEXT, bold=True, anchor="center")
-            title_color = (16, 22, 28) if chosen else theme.TEXT
-            sub_color = (34, 46, 56) if chosen else theme.FAINT
+                           color=theme.BADGE_ON if chosen else theme.BADGE_TEXT, bold=True, anchor="center")
+            title_color = theme.CARD_TEXT if chosen else theme.TEXT
+            sub_color = theme.CARD_SUBTEXT if chosen else theme.FAINT
             lines = self.text.wrap(spec.short, rect.width - 62, 14, bold=True)[:2]
             top = rect.y + 26 - 9 * len(lines)
             for line_index, line in enumerate(lines):
                 self.text.draw(surface, line, (rect.x + 48, top + line_index * 17),
                                size=14, color=title_color, bold=True)
-            self.text.draw(surface, spec.kind.lower(), (rect.x + 48, rect.y + 48), size=12,
+            self.text.draw(surface, T(spec.kind.lower()), (rect.x + 48, rect.y + 48), size=12,
                            color=sub_color)
-            hint = "priority 1 = first" if spec.needs_priority else (
-                "time quantum" if spec.needs_quantum else "no priority needed")
+            hint = T("priority 1 = first") if spec.needs_priority else (
+                T("time quantum") if spec.needs_quantum else T("no priority needed"))
             self.text.draw(surface, hint, (rect.x + 48, rect.y + 66), size=11, color=sub_color)
             if chosen:
                 tick = pygame.Rect(rect.right - 28, rect.bottom - 28, 18, 18)
-                pygame.draw.circle(surface, tint, tick.center, 9)
-                pygame.draw.lines(surface, (14, 18, 22), False,
+                ui.circle(surface, tint, tick.center, 9)
+                ui.lines(surface, (14, 18, 22), False,
                                   [(tick.x + 4, tick.y + 9), (tick.x + 8, tick.y + 13),
                                    (tick.x + 14, tick.y + 5)], 2)
 
         if core.algorithm(self.algorithm).needs_quantum:
-            self.text.draw(surface, "Time quantum", (x, ALGO_PANEL.y + 360), size=13, color=theme.MUTED)
+            self.text.draw(surface, T("Time quantum"), (x, ALGO_PANEL.y + 360), size=13, color=theme.MUTED)
             self.quantum.focused = self.focus == ("quantum", None)
             self.quantum.draw(surface, self.text, error=self.error_field == ("quantum", None))
-            self.text.draw(surface, "how long one turn at the counter lasts",
+            self.text.draw(surface, T("how long one turn at the counter lasts"),
                            (x + 112, ALGO_PANEL.y + 402), size=12, color=theme.FAINT)
 
         note = self.text.wrap(self.app.algorithm_note(self.algorithm), ALGO_PANEL.width - 48, 13)
@@ -512,7 +517,7 @@ class SetupScreen:
                            color=theme.MUTED)
 
         self.buttons["start"].draw(surface, self.text)
-        self.text.draw(surface, "Enter starts, Tab moves between boxes",
+        self.text.draw(surface, T("Enter starts, Tab moves between boxes"),
                        (ALGO_PANEL.x + ALGO_PANEL.width // 2, ALGO_PANEL.bottom - 22),
                        size=12, color=theme.FAINT, anchor="center")
 

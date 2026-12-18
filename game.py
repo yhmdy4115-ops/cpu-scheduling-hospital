@@ -1,24 +1,86 @@
+import os
+import sys
+
 import pygame
 
+import text
 import theme
 import ui
+from text import T
 from comparison import ComparisonScreen
 from er import EmergencyRoom
 from setup_screen import SetupScreen
 
 
+def enable_dpi_awareness():
+    """Ask Windows to stop stretching the window on a scaled display.
+
+    A program that does not do this gets its window bitmap-stretched by
+    Windows (125%, 150% and so on), and everything in it looks soft. Asking
+    for real pixels keeps the window 1:1 with the screen. Linux and macOS do
+    not scale this way, so there it does nothing.
+    """
+    if sys.platform != "win32":
+        return
+    os.environ.setdefault("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2")
+    import ctypes
+
+    try:  # Windows 10, version 1703 and newer
+        if ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4)):
+            return
+    except Exception:
+        pass
+    try:  # Windows 8.1 and newer
+        if ctypes.windll.shcore.SetProcessDpiAwareness(2) == 0:
+            return
+    except Exception:
+        pass
+    try:  # Windows Vista and newer
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+
+MAX_SCALE = 2.5
+
+
+def display_scale():
+    """How much bigger than the 1280x800 layout this screen can show.
+
+    The layout is drawn multiplied by this, so the window is as large as the
+    screen allows and every letter is drawn at that size instead of being
+    stretched. 1280x800 is the floor whenever the screen can hold it.
+    """
+    override = os.environ.get("HOSPITAL_SCALE")
+    if override:
+        try:
+            return max(0.5, min(MAX_SCALE, float(override)))
+        except ValueError:
+            pass
+    info = pygame.display.Info()
+    desktop_w, desktop_h = info.current_w, info.current_h
+    if desktop_w <= 0 or desktop_h <= 0:
+        return 1.0
+    usable_w = desktop_w - 16          # room for the window frame
+    usable_h = desktop_h - 80          # room for the title bar and the taskbar
+    fit = min(usable_w / float(theme.CANVAS_W), usable_h / float(theme.CANVAS_H))
+    if usable_w >= theme.CANVAS_W and usable_h >= theme.CANVAS_H:
+        fit = max(1.0, fit)
+    return max(0.5, min(MAX_SCALE, fit))
+
+
 class App:
     def __init__(self):
+        enable_dpi_awareness()
         pygame.display.init()
         pygame.font.init()
         pygame.display.set_caption("CPU Scheduling GUI - Emergency Department")
-        info = pygame.display.Info()
-        scale = min(1.0, (info.current_w - 40) / float(theme.CANVAS_W),
-                    (info.current_h - 80) / float(theme.CANVAS_H))
-        self.window = pygame.display.set_mode((int(theme.CANVAS_W * scale),
-                                               int(theme.CANVAS_H * scale)),
-                                              pygame.RESIZABLE)
-        self.canvas = pygame.Surface((theme.CANVAS_W, theme.CANVAS_H))
+        self.scale = display_scale()
+        ui.set_scale(self.scale)
+        self.window = pygame.display.set_mode(self._window_size())
+        self.canvas = pygame.Surface((ui.scaled(theme.CANVAS_W), ui.scaled(theme.CANVAS_H)))
+        if not text.available():
+            sys.stderr.write(text.NEEDS_PACKAGES + "\n")
         self.timer = pygame.time.Clock()
         self.fonts = ui.Fonts()
         self.text = ui.Text(self.fonts)
@@ -30,8 +92,84 @@ class App:
             "compare": ui.Button((0, 0, 0, 0), "Compare all six", self.open_comparison,
                                  style="ghost"),
         }
+        self.theme_button = ui.Button((0, 0, 0, 0), "", self.toggle_theme, style="ghost")
+        self.lang_button = ui.Button((0, 0, 0, 0), "", self.toggle_language, style="ghost")
+        self.notice = None
         self.setup = SetupScreen(self)
         self.screen = self.setup
+
+    def toggle_theme(self):
+        theme.toggle()
+        self.setup.names.clear()
+
+    def toggle_language(self):
+        """Switch between English and Arabic, or say why Arabic cannot start."""
+        try:
+            text.toggle()
+        except RuntimeError as error:
+            self.notice = (str(error), pygame.time.get_ticks() + 12000)
+            return
+        ui.set_rtl(text.rtl())
+        self.notice = None
+
+    def _theme_rect(self):
+        """Where the light/dark pill sits on the screen that is showing."""
+        rect = getattr(self.screen, "theme_rect", None)
+        if rect is None:
+            # top right in English; in Arabic the title and the two small
+            # lines take both corners, so the pills sit in the middle of the
+            # header band, clear of both
+            return pygame.Rect(1136 if not ui.RTL else 600, 66, 104, 24)
+        return pygame.Rect(rect)
+
+    def lang_label(self):
+        """What the language pill says. Without the shaping packages it says
+        so, in English, instead of letting Arabic crash the app."""
+        if text.rtl():
+            return "English"
+        if text.available():
+            return "عربي"
+        return "Arabic needs 2 packages"
+
+    def _lang_rect(self):
+        rect = self._theme_rect()
+        width = max(104, self.text.width(self.lang_label(), 12) + 38)
+        return pygame.Rect(rect.x - 8 - width, rect.y, width, rect.height)
+
+    def draw_pills(self, surface):
+        self.theme_button.rect = self._theme_rect()
+        self.lang_button.rect = self._lang_rect()
+        self._draw_pill(surface, self.theme_button.rect,
+                        T("Light") if theme.MODE == "dark" else T("Dark"),
+                        theme.AMBER if theme.MODE == "dark" else theme.AMBER_DEEP,
+                        self.theme_button.hover)
+        self._draw_pill(surface, self.lang_button.rect, self.lang_label(),
+                        theme.ACCENT, self.lang_button.hover)
+        self.draw_notice(surface)
+
+    def _draw_pill(self, surface, rect, label, icon, hover=False):
+        fill = theme.PANEL_LIGHT if hover else theme.PANEL
+        ui.rounded(surface, rect, rect.height // 2, fill, 1, theme.LINE)
+        ui.circle(surface, icon, (rect.x + 15, rect.centery), 6)
+        self.text.draw(surface, label, (rect.x + 27, rect.centery), size=12,
+                       color=theme.TEXT, anchor="midleft")
+
+    def draw_notice(self, surface):
+        if not self.notice:
+            return
+        message, until = self.notice
+        if pygame.time.get_ticks() > until:
+            self.notice = None
+            return
+        lines = message.split("\n")
+        width = max(self.text.width(line, 13) for line in lines) + 40
+        card = pygame.Rect(0, 0, width, 26 + 20 * len(lines))
+        card.midbottom = (theme.CANVAS_W // 2, theme.CANVAS_H - 24)
+        ui.shadow(surface, card, 10, 6, 120)
+        ui.rounded(surface, card, 10, theme.PANEL, 1, theme.RED)
+        for index, line in enumerate(lines):
+            self.text.draw(surface, line, (card.x + 20, card.y + 13 + index * 20), size=13,
+                           color=theme.TEXT)
 
     def to_menu(self):
         self.screen = self.setup
@@ -73,28 +211,54 @@ class App:
             "prio_p": "The lowest priority number wins, even mid treatment.",
             "rr": "One turn each, then back of the line.",
         }
-        return notes[key]
+        return T(notes[key])
+
+    @staticmethod
+    def _window_size():
+        """The canvas at 1:1 when the display has room for it.
+
+        The window is never bigger than the canvas, so the drawing is never
+        stretched up and every pixel reaches the screen as drawn. On a screen
+        too small for 1280x800 the window shrinks to fit and the canvas is
+        scaled down once, which is the only case where anything is resampled.
+        """
+        return ui.scaled(theme.CANVAS_W), ui.scaled(theme.CANVAS_H)
 
     def _canvas_position(self, position):
-        width, height = self.window.get_size()
-        return (int(position[0] * theme.CANVAS_W / float(width)),
-                int(position[1] * theme.CANVAS_H / float(height)))
+        """Window pixels to layout units, so clicks land where they look."""
+        return (position[0] / ui.SCALE, position[1] / ui.SCALE)
+
+    def handle_event(self, event):
+        """Send one event through the same path the window loop uses."""
+        self.theme_button.rect = self._theme_rect()
+        self.lang_button.rect = self._lang_rect()
+        if event.type == pygame.QUIT:
+            self.running = False
+            return
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            event.pos = self._canvas_position(event.pos)
+            event.pos = ui.mirror_point(event.pos)
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_t:
+            self.toggle_theme()
+            return
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_l:
+            self.toggle_language()
+            return
+        if self.theme_button.handle(event) or self.lang_button.handle(event):
+            return
+        self.screen.handle(event)
 
     def run(self):
         while self.running:
             dt = min(self.timer.tick(60) / 1000.0, 0.05)
             for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    self.running = False
-                    continue
-                if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-                    event.pos = self._canvas_position(event.pos)
-                self.screen.handle(event)
+                self.handle_event(event)
 
             self.screen.update(dt)
             self.canvas.fill(theme.BG)
             self.screen.draw(self.canvas)
-            if self.window.get_size() != (theme.CANVAS_W, theme.CANVAS_H):
+            self.draw_pills(self.canvas)
+            if self.window.get_size() != self.canvas.get_size():
                 pygame.transform.smoothscale(self.canvas, self.window.get_size(), self.window)
             else:
                 self.window.blit(self.canvas, (0, 0))

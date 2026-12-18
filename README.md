@@ -17,8 +17,23 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Python 3.8 or newer and pygame 2.6.1. The window opens at 1280x800 and scales down to
-fit smaller screens.
+Python 3.8 or newer and pygame 2.6.1. The window opens as large as the screen allows:
+the interface is laid out on a 1280x800 grid and drawn at the screen's own scale, about
+1.25x on a 1920x1080 laptop and up to 2.5x on a larger monitor, so every letter is drawn
+at that size instead of being stretched and the text stays sharp on a scaled Windows
+display. On a screen smaller than 1280x800 the window shrinks to fit instead of hanging
+off the edge.
+
+Arabic is optional. It needs two more packages, and both are already in
+`requirements.txt`, so `pip install -r requirements.txt` installs everything. If you only
+want to add Arabic to a machine that already has pygame, this is the one line:
+
+```
+pip install arabic-reshaper python-bidi
+```
+
+Without them the app still opens normally, stays in English, and the language pill says
+which two packages are missing instead of showing broken letters.
 
 ## The notebook
 
@@ -55,9 +70,22 @@ screen. When the last patient is discharged a report opens with the full table.
 | R | replay the same patients |
 | Tab | open the report, once the shift is over |
 | C | open the comparison page, once the shift is over |
+| T | switch between the dark and the light theme |
+| L | switch between English and Arabic |
 | Esc | close the report, go back a page, or go back to the setup screen |
 
 ## Screens
+
+The app opens dark, in English. The small pills in the header of every screen (or the
+**T** and **L** keys) switch the whole app between dark and light, and between English and
+Arabic. Both choices stay while the app is open.
+
+Arabic is not a translation laid on top of the English screen: the whole layout mirrors.
+The panels swap sides, every line is right aligned, the timeline and the Gantt strip run
+from right to left, and the scene is mirrored with them. The algorithm names, the patient
+numbers (P1 to P5) and the title stay in Latin letters, and the numbers stay Western
+digits, because that is how the algorithms are written in the course. The letters are
+joined at run time, so the Arabic reads as connected script rather than separate letters.
 
 **Setup screen** - the team, the patient table, and the six algorithms. The selected
 algorithm is outlined in amber and its rule is written underneath, so the screen always
@@ -84,6 +112,7 @@ appear on the right. The row with the lowest average waiting is marked, and if t
 algorithms tie, both are marked. **Back to the report** returns to the shift and
 **New shift** returns to the setup screen.
 
+![The comparison page](screenshots/comparison.png)
 
 ## How the ward maps to CPU scheduling
 
