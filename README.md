@@ -230,3 +230,14 @@ python make_names.py
 
 If an image is missing the screen falls back to drawing the plain text, so the app still
 opens.
+
+### تقسيمة الشغل
+
+1. يوسف حمدي — بداية الكود (التعريفات) + أول خلية في النوتبوك (بيانات المرضى) + آخر خلية (تشغيل التطبيق) + الواجهة: game.py و er.py
+2. محمود بدران — FCFS (خلية 5) + SJF non-preemptive (خلية 7) + setup_screen.py + comparison.py
+3. شهد — SJF preemptive (خلية 9) + الدوال المشتركة في scheduler.py
+4. علياء — Priority non-preemptive (خلية 11)
+5. يوسف هاني — Priority preemptive (خلية 13)
+6. يوأنس — Round Robin (خلية 15) + شرح الأرقام (خلية 16) + README والدليل و selftest.py
+
+Shared by everyone: ui.py, theme.py, text.py.
