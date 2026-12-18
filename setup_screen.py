@@ -1,5 +1,7 @@
 """The start screen: who is on the team, how many patients, and the rule."""
 
+import os
+
 import pygame
 
 import scheduler as core
@@ -48,6 +50,7 @@ class SetupScreen:
         self.error = ""
         self.error_field = None
         self.cards = {}
+        self.names = {}
         self.buttons = {
             "start": ui.Button((0, 0, 0, 0), "Start shift", self.start, size=18),
             "example": ui.Button((0, 0, 0, 0), "Example", self.load_example, style="ghost"),
@@ -307,16 +310,35 @@ class SetupScreen:
         ui.panel(surface, TEAM_PANEL)
         self.text.heading(surface, "Team", (TEAM_PANEL.x + 20, TEAM_PANEL.y + 18),
                           TEAM_PANEL.width - 40, theme.FAINT)
-        y = TEAM_PANEL.y + 56
+        y = TEAM_PANEL.y + 52
+        right = TEAM_PANEL.right - 18
         for index, (name, student_id) in enumerate(team.TEAM):
             dot = theme.AMBER if index == 0 else theme.LINE
-            pygame.draw.circle(surface, dot, (TEAM_PANEL.x + 26, y + 9), 3)
-            self.text.draw(surface, name, (TEAM_PANEL.x + 40, y), size=15, color=theme.TEXT)
+            pygame.draw.circle(surface, dot, (TEAM_PANEL.x + 26, y + 12), 3)
+            image = self.name_image(index)
+            if image is not None:
+                surface.blit(image, (right - image.get_width(), y))
+            else:
+                self.text.draw(surface, name, (right, y), size=15, color=theme.TEXT,
+                               anchor="topright")
             label = student_id if student_id else "ID: ______"
             color = theme.MUTED if student_id else theme.FAINT
-            self.text.draw(surface, label, (TEAM_PANEL.x + 40, y + 19), size=12,
-                           color=color, mono=True)
-            y += 50
+            self.text.draw(surface, label, (right, y + 26), size=12, color=color, mono=True,
+                           anchor="topright")
+            y += 52
+
+    def name_image(self, index):
+        if index in self.names:
+            return self.names[index]
+        path = os.path.join(HERE, "assets", "team", "member%d.png" % (index + 1))
+        image = None
+        if os.path.exists(path):
+            try:
+                image = pygame.image.load(path).convert_alpha()
+            except pygame.error:
+                image = None
+        self.names[index] = image
+        return image
 
     def draw_legend(self, surface):
         ui.panel(surface, LEGEND_PANEL)
@@ -461,3 +483,4 @@ class FieldError(ValueError):
 
 
 CANVAS_RIGHT = theme.CANVAS_W - 40
+HERE = os.path.dirname(os.path.abspath(__file__))

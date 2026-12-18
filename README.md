@@ -125,12 +125,24 @@ at each minute.
 
 | Name | Student ID |
 | --- | --- |
-| يوسف حمدي | |
-| محمود | |
-| شهد | |
-| علياء | |
-| يوسف هاني | |
-| يوأنس | 240100244 |
+| يوسف حمدي ميخائيل فريد | |
+| محمود علي محمود بدران | |
+| شهد محمد بدوي ابوسيف | |
+| علياء خالد رمضان جابر | |
+| يوسف هاني ربيع علي | |
+| يوأنس جرجس ولسن جرجس | 240100244 |
 
 The five blank IDs are shown as `ID: ______` on the setup screen. Fill them in
-`team.py` (or ask for them to be filled in) before handing the project in.
+`team.py` before handing the project in.
+
+The names are Arabic, and pygame cannot join Arabic letters, so the setup screen draws
+them from the PNGs in `assets/team/`. `make_names.py` regenerates those images from
+`team.py`, so changing a name is one command:
+
+```
+pip install pillow
+python make_names.py
+```
+
+If an image is missing the screen falls back to drawing the plain text, so the app still
+opens.

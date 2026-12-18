@@ -1,14 +1,15 @@
 """Team members shown on the start screen.
 
-Put the student IDs in here. An empty ID shows as a blank line on screen,
-which is the one thing still missing before the project is handed in.
+The names are Arabic, so they are drawn from PNGs in assets/team/ that
+make_names.py generates from this file. Put the student IDs in here too:
+an empty ID shows as a blank line on screen.
 """
 
 TEAM = [
-    ("Youssef Hamdy", ""),
-    ("Mahmoud", ""),
-    ("Shahd", ""),
-    ("Alia", ""),
-    ("Youssef Hany", ""),
-    ("Younes", "240100244"),
+    ("يوسف حمدي ميخائيل فريد", ""),
+    ("محمود علي محمود بدران", ""),
+    ("شهد محمد بدوي ابوسيف", ""),
+    ("علياء خالد رمضان جابر", ""),
+    ("يوسف هاني ربيع علي", ""),
+    ("يوأنس جرجس ولسن جرجس", "240100244"),
 ]
