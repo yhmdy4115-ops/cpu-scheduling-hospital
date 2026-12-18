@@ -176,6 +176,9 @@ class EmergencyRoom:
     def open_results(self):
         self.show_results = True
 
+    def open_comparison(self):
+        self.app.open_comparison()
+
     def current_frame(self):
         if self.finished:
             return None
@@ -233,6 +236,8 @@ class EmergencyRoom:
                     self.show_results = False
                 elif event.key == pygame.K_r:
                     self.replay()
+                elif event.key == pygame.K_c:
+                    self.app.open_comparison()
             for button in self.app.overlay_buttons.values():
                 if button.handle(event):
                     return
@@ -256,8 +261,10 @@ class EmergencyRoom:
             self.replay()
         elif event.key == pygame.K_ESCAPE:
             self.to_menu()
-        elif event.key == pygame.K_TAB:
+        elif event.key == pygame.K_TAB and self.finished:
             self.open_results()
+        elif event.key == pygame.K_c and self.finished:
+            self.open_comparison()
 
     def draw(self, surface):
         ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
@@ -702,7 +709,10 @@ class EmergencyRoom:
 
         self.app.overlay_buttons["replay"].rect = pygame.Rect(card.x + 32, card.bottom - 72, 150, 44)
         self.app.overlay_buttons["menu"].rect = pygame.Rect(card.x + 194, card.bottom - 72, 190, 44)
+        self.app.overlay_buttons["compare"].rect = pygame.Rect(card.x + 396, card.bottom - 72,
+                                                              160, 44)
         self.app.overlay_buttons["close"].rect = pygame.Rect(card.right - 150, card.bottom - 72, 118, 44)
         self.app.overlay_buttons["replay"].draw(surface, self.text)
         self.app.overlay_buttons["menu"].draw(surface, self.text)
+        self.app.overlay_buttons["compare"].draw(surface, self.text)
         self.app.overlay_buttons["close"].draw(surface, self.text)

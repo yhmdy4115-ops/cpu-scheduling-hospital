@@ -44,13 +44,18 @@ The shift plays out in real time. **Pause** stops the clock, **1x / 2x / 4x** ch
 speed, **Replay** runs the same patients again, and **New shift** goes back to the setup
 screen. When the last patient is discharged a report opens with the full table.
 
+5. From the report, **Compare all six** opens the comparison page: the same patients run
+   through every algorithm, the ones you ran and the ones you did not, with the full
+   table for each and the lowest average waiting marked.
+
 | Key | Does |
 | --- | --- |
 | Space | pause or resume |
 | 1 2 3 | 1x, 2x, 4x speed |
 | R | replay the same patients |
-| Tab | open the report |
-| Esc | close the report, or go back to the setup screen |
+| Tab | open the report, once the shift is over |
+| C | open the comparison page, once the shift is over |
+| Esc | close the report, go back a page, or go back to the setup screen |
 
 ## Screens
 
@@ -71,6 +76,15 @@ completion, turnaround, waiting), the averages, the finished Gantt strip, and ho
 of the shift the CPU was busy.
 
 ![The report](screenshots/results.png)
+
+**Comparison** - the same patients through all six algorithms, the ones that were run
+and the ones that were not. Every row is computed by the same engine, so nothing is
+estimated: pick a row (or press 1 to 6) and its full table, averages and Gantt strip
+appear on the right. The row with the lowest average waiting is marked, and if two
+algorithms tie, both are marked. **Back to the report** returns to the shift and
+**New shift** returns to the setup screen.
+
+![The comparison page](screenshots/comparison.png)
 
 ## How the ward maps to CPU scheduling
 
@@ -127,6 +141,7 @@ at each minute.
 | --- | --- |
 | `setup_screen.py` | شاشة البداية: الفريق، وعدد المرضى، وجدول الإدخال، واختيار الخوارزمية، وكل رسايل الخطأ |
 | `er.py` | قسم الطوارئ نفسه: حركة المرضى، وغرفة العلاج، والشريط الزمني، والتقرير النهائي |
+| `comparison.py` | صفحة المقارنة: الستة كلهم على نفس المرضى، بجداولهم ومتوسطاتهم |
 | `ui.py` | الأزرار وخانات الكتابة والبانلات - الحاجات اللي الشاشتين بيستخدموها |
 | `theme.py` | الألوان والمقاسات اللي الشكل كله مبني عليها |
 | `game.py` | الشباك والتنقل بين الشاشتين وحلقة الرسم |

@@ -2,6 +2,7 @@ import pygame
 
 import theme
 import ui
+from comparison import ComparisonScreen
 from er import EmergencyRoom
 from setup_screen import SetupScreen
 
@@ -26,6 +27,8 @@ class App:
             "replay": ui.Button((0, 0, 0, 0), "Run it again", self.replay, style="primary"),
             "menu": ui.Button((0, 0, 0, 0), "New shift", self.to_menu, style="ghost"),
             "close": ui.Button((0, 0, 0, 0), "Close", self.close_results, style="quiet"),
+            "compare": ui.Button((0, 0, 0, 0), "Compare all six", self.open_comparison,
+                                 style="ghost"),
         }
         self.setup = SetupScreen(self)
         self.screen = self.setup
@@ -43,6 +46,17 @@ class App:
     def close_results(self):
         if isinstance(self.screen, EmergencyRoom):
             self.screen.show_results = False
+
+    def open_comparison(self):
+        if isinstance(self.screen, EmergencyRoom):
+            self.screen.show_results = False
+            self.screen = ComparisonScreen(self, self.screen)
+
+    def back_to_report(self):
+        if isinstance(self.screen, ComparisonScreen):
+            room = self.screen.room
+            room.show_results = True
+            self.screen = room
 
     def number(self, value):
         if isinstance(value, float):

@@ -44,6 +44,8 @@ class SetupScreen:
                               for name in FIELDS})
         self.algorithm = "fcfs"
         self.scroll = 0
+        self.scroll_track = None
+        self.scroll_drag = False
         self.focus = None
         self.error = ""
         self.error_field = None
@@ -69,7 +71,7 @@ class SetupScreen:
         for index, spec in enumerate(core.ALGORITHMS):
             column = index % 2
             row = index // 2
-            rect = pygame.Rect(ALGO_PANEL.x + 24 + column * 194, ALGO_PANEL.y + 52 + row * 88, 182, 76)
+            rect = pygame.Rect(ALGO_PANEL.x + 24 + column * 194, ALGO_PANEL.y + 52 + row * 92, 182, 88)
             self.cards[spec.key] = rect
 
     def count_value(self):
@@ -164,6 +166,18 @@ class SetupScreen:
             self.scroll = max(0, min(maximum, self.scroll - event.y))
             return
 
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and self.scroll_track \
+                and self.scroll_track.collidepoint(event.pos):
+            self.scroll_drag = True
+            self._scroll_to(event.pos[1])
+            return
+        if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
+            self.scroll_drag = False
+            return
+        if event.type == pygame.MOUSEMOTION and self.scroll_drag:
+            self._scroll_to(event.pos[1])
+            return
+
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.count.rect.collidepoint(event.pos):
                 self.focus = ("count", None)
@@ -222,6 +236,17 @@ class SetupScreen:
             if field.handle(event):
                 self.error = ""
                 self.error_field = None
+
+    def _scroll_to(self, position):
+        if not self.scroll_track:
+            return
+        maximum = max(0, self.visible_count() - VISIBLE_ROWS)
+        if maximum == 0:
+            self.scroll = 0
+            return
+        span = max(1, self.scroll_track.height - 1)
+        fraction = (position - self.scroll_track.y) / float(span)
+        self.scroll = max(0, min(maximum, int(round(fraction * maximum))))
 
     def _count_changed(self):
         if self.count.value == "":
@@ -407,8 +432,10 @@ class SetupScreen:
                 field.focused = self.focus == (index, name)
                 field.draw(surface, self.text, error=self.error_field == (index, name))
 
+        self.scroll_track = None
         if self.visible_count() > VISIBLE_ROWS:
             track = pygame.Rect(INPUT_PANEL.right - 18, top - 4, 4, VISIBLE_ROWS * ROW_H - 8)
+            self.scroll_track = track.inflate(10, 0)
             pygame.draw.rect(surface, theme.LINE_SOFT, track, border_radius=2)
             span = VISIBLE_ROWS / float(self.visible_count())
             height = max(24, int(track.height * span))
@@ -455,13 +482,16 @@ class SetupScreen:
                            color=(16, 20, 24) if chosen else theme.TEXT, bold=True, anchor="center")
             title_color = (16, 22, 28) if chosen else theme.TEXT
             sub_color = (34, 46, 56) if chosen else theme.FAINT
-            self.text.draw(surface, spec.short, (rect.x + 48, rect.y + 14),
-                           size=14, color=title_color, bold=True)
-            self.text.draw(surface, spec.kind.lower(), (rect.x + 48, rect.y + 34), size=12,
+            lines = self.text.wrap(spec.short, rect.width - 62, 14, bold=True)[:2]
+            top = rect.y + 26 - 9 * len(lines)
+            for line_index, line in enumerate(lines):
+                self.text.draw(surface, line, (rect.x + 48, top + line_index * 17),
+                               size=14, color=title_color, bold=True)
+            self.text.draw(surface, spec.kind.lower(), (rect.x + 48, rect.y + 48), size=12,
                            color=sub_color)
             hint = "priority 1 = first" if spec.needs_priority else (
                 "time quantum" if spec.needs_quantum else "no priority needed")
-            self.text.draw(surface, hint, (rect.x + 48, rect.y + 52), size=11, color=sub_color)
+            self.text.draw(surface, hint, (rect.x + 48, rect.y + 66), size=11, color=sub_color)
             if chosen:
                 tick = pygame.Rect(rect.right - 28, rect.bottom - 28, 18, 18)
                 pygame.draw.circle(surface, tint, tick.center, 9)
@@ -476,8 +506,10 @@ class SetupScreen:
             self.text.draw(surface, "how long one turn at the counter lasts",
                            (x + 112, ALGO_PANEL.y + 402), size=12, color=theme.FAINT)
 
-        self.text.draw(surface, self.app.algorithm_note(self.algorithm),
-                       (x, ALGO_PANEL.y + 452), size=13, color=theme.MUTED)
+        note = self.text.wrap(self.app.algorithm_note(self.algorithm), ALGO_PANEL.width - 48, 13)
+        for note_index, line in enumerate(note[:3]):
+            self.text.draw(surface, line, (x, ALGO_PANEL.y + 452 + note_index * 18), size=13,
+                           color=theme.MUTED)
 
         self.buttons["start"].draw(surface, self.text)
         self.text.draw(surface, "Enter starts, Tab moves between boxes",
