@@ -84,7 +84,6 @@ appear on the right. The row with the lowest average waiting is marked, and if t
 algorithms tie, both are marked. **Back to the report** returns to the shift and
 **New shift** returns to the setup screen.
 
-![The comparison page](screenshots/comparison.png)
 
 ## How the ward maps to CPU scheduling
 
