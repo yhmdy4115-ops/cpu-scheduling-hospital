@@ -35,13 +35,22 @@ pip install arabic-reshaper python-bidi
 Without them the app still opens normally, stays in English, and the language pill says
 which two packages are missing instead of showing broken letters.
 
+Arabic also needs a font that actually draws Arabic letters (Noto Naskh Arabic, Segoe UI,
+Tahoma and DejaVu Sans all do; a stripped-down Windows or Linux install may have none).
+The app checks for one when it starts. If there is no such font it stays in English and
+the pill says "Arabic needs a font" with the same one-line hint, so the window can never
+fall back to empty boxes in front of the room.
+
 ## The notebook
 
 `CPU-Scheduling-Hospital.ipynb` walks through the same engine one algorithm at a time,
 for explaining the project out loud: the sample patients, then a cell per algorithm
 that prints the per-patient table, the averages and the Gantt order. Every cell runs on
-its own, so any single algorithm can be shown without running the ones before it. The
-last cell opens the GUI from inside the notebook.
+its own, so any single algorithm can be shown without running the ones before it. Every
+cell runs to completion, so Run All finishes on its own with the results saved in the
+file. The last cell does not open the app by itself; it prints the two ways to open it,
+and setting its one switch to True opens the GUI from inside the notebook when it is
+time to show it live.
 
 ```
 jupyter notebook CPU-Scheduling-Hospital.ipynb
@@ -51,7 +60,8 @@ jupyter notebook CPU-Scheduling-Hospital.ipynb
 
 1. Type how many patients there are (1 to 20).
 2. Type the arrival time and the burst time for each patient. The two priority
-   algorithms also ask for a triage level, and Round Robin asks for a time quantum.
+   algorithms also ask for a triage level: 1, 2 or 3, the three levels the legend shows
+   (1 critical, 2 serious, 3 stable). Round Robin asks for a time quantum.
 3. Pick one of the six algorithms.
 4. Press **Start shift**.
 
