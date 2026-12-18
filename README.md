@@ -12,10 +12,51 @@ shift runs.
 
 ## Running it
 
-```
-pip install -r requirements.txt
-python main.py
-```
+These steps use Windows and start from a clean machine.
+
+1. **Install Python.** Go to [python.org/downloads](https://www.python.org/downloads/) and install Python 3.8 or newer. In the installer, tick **Add python.exe to PATH**, then choose **Install Now**. Open a new terminal and check it:
+
+   ```
+   python --version
+   ```
+
+   It should show Python 3.8 or newer.
+
+2. **Open a terminal in the project folder.** Open the folder in File Explorer, click its address bar, type `cmd`, and press Enter. Or hold Shift, right-click an empty space in the folder, and choose **Open PowerShell window here** or **Open in Terminal**. The folder should contain `main.py`.
+
+3. **Install the GUI packages.** In that terminal, run:
+
+   ```
+   python -m pip install pygame arabic-reshaper python-bidi
+   ```
+
+   `pygame` opens the window and draws the interface. `arabic-reshaper` joins Arabic letters, and `python-bidi` displays Arabic text right to left.
+
+4. **Run the GUI.** In the same terminal, run:
+
+   ```
+   python main.py
+   ```
+
+5. **Run the notebook (optional).** To use `CPU-Scheduling-Hospital.ipynb`, install Jupyter:
+
+   ```
+   python -m pip install jupyter
+   ```
+
+   Then open the notebook:
+
+   ```
+   python -m jupyter notebook CPU-Scheduling-Hospital.ipynb
+   ```
+
+**Common first-run errors**
+
+- **`python` is not recognized:** run the Python installer again, select **Add python.exe to PATH**, finish setup, and reopen the terminal.
+- **`pip` is not recognized:** use `python -m pip` in the install command above instead of `pip` by itself.
+- **`No module named pygame`:** run `python -m pip install pygame` in the same terminal, then try `python main.py` again.
+
+Once Python and the packages are installed, the GUI runs on your computer. Nothing else needs to be installed, and you do not need an internet connection to run it. Jupyter is only needed for the notebook.
 
 Python 3.8 or newer and pygame 2.6.1. The window opens as large as the screen allows:
 the interface is laid out on a 1280x800 grid and drawn at the screen's own scale, about
