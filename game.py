@@ -79,10 +79,13 @@ class App:
         ui.set_scale(self.scale)
         self.window = pygame.display.set_mode(self._window_size())
         self.canvas = pygame.Surface((ui.scaled(theme.CANVAS_W), ui.scaled(theme.CANVAS_H)))
-        if not text.available():
-            sys.stderr.write(text.NEEDS_PACKAGES + "\n")
         self.timer = pygame.time.Clock()
         self.fonts = ui.Fonts()
+        self.arabic_font = bool(self.fonts.arabic())
+        if not text.available():
+            sys.stderr.write(text.NEEDS_PACKAGES + "\n")
+        elif not self.arabic_font:
+            sys.stderr.write(text.NEEDS_FONT + "\n")
         self.text = ui.Text(self.fonts)
         self.running = True
         self.overlay_buttons = {
@@ -103,7 +106,24 @@ class App:
         self.setup.names.clear()
 
     def toggle_language(self):
-        """Switch between English and Arabic, or say why Arabic cannot start."""
+        """Switch between English and Arabic, or say why Arabic cannot start.
+
+        Arabic needs two things this machine may not have: the shaping
+        packages, and a font that really draws Arabic letters. If either is
+        missing the app stays in English and shows one line saying which one,
+        instead of switching to boxes or crashing in front of the room.
+        """
+        if text.rtl():
+            text.apply("en")
+            ui.set_rtl(False)
+            self.notice = None
+            return
+        if not text.available():
+            self.notice = (text.NEEDS_PACKAGES, pygame.time.get_ticks() + 12000)
+            return
+        if not self.arabic_font:
+            self.notice = (text.NEEDS_FONT, pygame.time.get_ticks() + 12000)
+            return
         try:
             text.toggle()
         except RuntimeError as error:
@@ -123,13 +143,16 @@ class App:
         return pygame.Rect(rect)
 
     def lang_label(self):
-        """What the language pill says. Without the shaping packages it says
-        so, in English, instead of letting Arabic crash the app."""
+        """What the language pill says. Without the shaping packages, or
+        without a font that draws Arabic, it says so in English instead of
+        letting Arabic crash the app."""
         if text.rtl():
             return "English"
-        if text.available():
-            return "عربي"
-        return "Arabic needs 2 packages"
+        if not text.available():
+            return "Arabic needs 2 packages"
+        if not self.arabic_font:
+            return "Arabic needs a font"
+        return "عربي"
 
     def _lang_rect(self):
         rect = self._theme_rect()
