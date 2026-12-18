@@ -1,0 +1,463 @@
+"""The start screen: who is on the team, how many patients, and the rule."""
+
+import pygame
+
+import scheduler as core
+import team
+import theme
+import ui
+
+MAX_PROCESSES = 20
+MAX_ARRIVAL = 9999
+MAX_BURST = 999
+VISIBLE_ROWS = 9
+ROW_H = 38
+
+EXAMPLE = [
+    (0, 5, 3),
+    (1, 3, 1),
+    (2, 8, 4),
+    (3, 2, 2),
+    (4, 4, 2),
+]
+
+TEAM_PANEL = pygame.Rect(32, 104, 300, 372)
+LEGEND_PANEL = pygame.Rect(32, 492, 300, 252)
+INPUT_PANEL = pygame.Rect(348, 104, 460, 640)
+ALGO_PANEL = pygame.Rect(824, 104, 424, 640)
+
+FIELDS = ("arrival", "burst", "priority")
+HEADINGS = {"arrival": "Arrival", "burst": "Burst", "priority": "Priority"}
+COLUMN_X = {"arrival": 56, "burst": 176, "priority": 296}
+COLUMN_W = 108
+
+
+class SetupScreen:
+    def __init__(self, app):
+        self.app = app
+        self.text = app.text
+        self.count = ui.TextField((0, 0, 96, 40), "5", limit=2, size=18)
+        self.quantum = ui.TextField((0, 0, 96, 40), "2", limit=4, size=18)
+        self.rows = []
+        for _ in range(MAX_PROCESSES):
+            self.rows.append({name: ui.TextField((0, 0, COLUMN_W, 34), "", limit=4)
+                              for name in FIELDS})
+        self.algorithm = "fcfs"
+        self.scroll = 0
+        self.focus = None
+        self.error = ""
+        self.error_field = None
+        self.cards = {}
+        self.buttons = {
+            "start": ui.Button((0, 0, 0, 0), "Start shift", self.start, size=18),
+            "example": ui.Button((0, 0, 0, 0), "Example", self.load_example, style="ghost"),
+            "clear": ui.Button((0, 0, 0, 0), "Clear", self.clear, style="quiet"),
+        }
+        self._layout()
+        self.load_example(run_validation=False)
+
+    # -- layout -------------------------------------------------------------
+    def _layout(self):
+        left = INPUT_PANEL.x + 24
+        self.count.rect = pygame.Rect(left, INPUT_PANEL.y + 92, 96, 40)
+        top = INPUT_PANEL.y + 184
+        for index, row in enumerate(self.rows):
+            y = top + index * ROW_H
+            for name in FIELDS:
+                row[name].rect = pygame.Rect(left + COLUMN_X[name], y, COLUMN_W, 30)
+        self.quantum.rect = pygame.Rect(ALGO_PANEL.x + 24, ALGO_PANEL.y + 388, 96, 40)
+        self.buttons["start"].rect = pygame.Rect(ALGO_PANEL.x + 24, ALGO_PANEL.y + 552,
+                                                 ALGO_PANEL.width - 48, 56)
+        self.buttons["example"].rect = pygame.Rect(left, INPUT_PANEL.bottom - 56, 116, 38)
+        self.buttons["clear"].rect = pygame.Rect(left + 128, INPUT_PANEL.bottom - 56, 96, 38)
+        for index, spec in enumerate(core.ALGORITHMS):
+            column = index % 2
+            row = index // 2
+            rect = pygame.Rect(ALGO_PANEL.x + 24 + column * 194, ALGO_PANEL.y + 52 + row * 88, 182, 76)
+            self.cards[spec.key] = rect
+
+    # -- state --------------------------------------------------------------
+    def count_value(self):
+        return int(self.count.value) if self.count.value.isdigit() else 0
+
+    def visible_count(self):
+        return max(0, min(MAX_PROCESSES, self.count_value()))
+
+    def load_example(self, run_validation=True):
+        self.count.set_value(str(len(EXAMPLE)))
+        for index in range(MAX_PROCESSES):
+            values = EXAMPLE[index] if index < len(EXAMPLE) else None
+            for position, name in enumerate(FIELDS):
+                self.rows[index][name].set_value(values[position] if values else "")
+        self.scroll = 0
+        if run_validation:
+            self.error = ""
+            self.error_field = None
+
+    def clear(self):
+        self.count.set_value("5")
+        for row in self.rows:
+            for name in FIELDS:
+                row[name].set_value("")
+        self.scroll = 0
+        self.error = ""
+        self.error_field = None
+        self.focus = (0, "arrival")
+
+    def choose(self, key):
+        self.algorithm = key
+        self.error = ""
+        self.error_field = None
+
+    def _active_fields(self):
+        fields = [("count", None)]
+        for index in range(self.visible_count()):
+            for name in FIELDS:
+                if name == "priority" and not core.algorithm(self.algorithm).needs_priority:
+                    continue
+                fields.append((index, name))
+        if core.algorithm(self.algorithm).needs_quantum:
+            fields.append(("quantum", None))
+        return fields
+
+    def _focus_next(self, step=1):
+        fields = self._active_fields()
+        if self.focus in fields:
+            position = fields.index(self.focus)
+        else:
+            position = -step
+        self.focus = fields[(position + step) % len(fields)]
+        self._scroll_to_focus()
+
+    def _scroll_to_focus(self):
+        if not self.focus or self.focus[0] in ("count", "quantum"):
+            return
+        row = self.focus[0]
+        if row < self.scroll:
+            self.scroll = row
+        elif row >= self.scroll + VISIBLE_ROWS:
+            self.scroll = row - VISIBLE_ROWS + 1
+
+    def update(self, dt):
+        pass
+
+    # -- events -------------------------------------------------------------
+    def handle(self, event):
+        if event.type == pygame.MOUSEWHEEL:
+            maximum = max(0, self.visible_count() - VISIBLE_ROWS)
+            self.scroll = max(0, min(maximum, self.scroll - event.y))
+            return
+
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if self.count.rect.collidepoint(event.pos):
+                self.focus = ("count", None)
+                return
+            if core.algorithm(self.algorithm).needs_quantum and self.quantum.rect.collidepoint(event.pos):
+                self.focus = ("quantum", None)
+                return
+            for index in range(self.visible_count()):
+                if not (self.scroll <= index < self.scroll + VISIBLE_ROWS):
+                    continue
+                for name in FIELDS:
+                    if name == "priority" and not core.algorithm(self.algorithm).needs_priority:
+                        continue
+                    if self.rows[index][name].rect.collidepoint(event.pos):
+                        self.focus = (index, name)
+                        return
+            for key, rect in self.cards.items():
+                if rect.collidepoint(event.pos):
+                    self.choose(key)
+                    return
+            for button in self.buttons.values():
+                if button.handle(event):
+                    return
+            self.focus = None
+            return
+
+        for button in self.buttons.values():
+            if button.handle(event):
+                return
+
+        if event.type != pygame.KEYDOWN:
+            return
+
+        if event.key == pygame.K_TAB:
+            self._focus_next(-1 if event.mod & pygame.KMOD_SHIFT else 1)
+            return
+        if event.key == pygame.K_RETURN:
+            self.start()
+            return
+        if event.key == pygame.K_ESCAPE:
+            self.focus = None
+            return
+
+        if self.focus is None:
+            return
+        if self.focus[0] == "count":
+            if self.count.handle(event):
+                self._count_changed()
+        elif self.focus[0] == "quantum":
+            self.quantum.handle(event)
+        else:
+            row, name = self.focus
+            field = self.rows[row][name]
+            limit = {"arrival": 4, "burst": 3, "priority": 2}[name]
+            field.limit = limit
+            if field.handle(event):
+                self.error = ""
+                self.error_field = None
+
+    def _count_changed(self):
+        if self.count.value == "":
+            return
+        count = self.count_value()
+        if count > MAX_PROCESSES:
+            self.count.set_value(str(MAX_PROCESSES))
+            count = MAX_PROCESSES
+        self.scroll = max(0, min(self.scroll, max(0, count - VISIBLE_ROWS)))
+        self.error = ""
+        self.error_field = None
+
+    # -- starting -----------------------------------------------------------
+    def start(self):
+        try:
+            processes = self._collect()
+            quantum = self._read_quantum() if core.algorithm(self.algorithm).needs_quantum else None
+            schedule = core.solve(self.algorithm, processes, quantum)
+        except ValueError as error:
+            self._fail(error)
+            return
+        self.error = ""
+        self.error_field = None
+        self.app.start_run(schedule)
+
+    def _fail(self, error):
+        self.error = str(error)
+        field = getattr(error, "field", None)
+        self.error_field = field
+        if field:
+            self.focus = field
+            self._scroll_to_focus()
+
+    def _read(self, row, name, label, lowest, highest):
+        field = self.rows[row][name]
+        text = field.value.strip()
+        who = "P%d" % (row + 1)
+        if text == "":
+            raise FieldError("%s for %s is empty." % (label, who), (row, name))
+        if not text.isdigit():
+            raise FieldError("%s for %s must be a whole number." % (label, who), (row, name))
+        value = int(text)
+        if value < lowest:
+            raise FieldError("%s for %s must be at least %d." % (label, who, lowest), (row, name))
+        if value > highest:
+            raise FieldError("%s for %s is too large (the limit is %d)." % (label, who, highest), (row, name))
+        return value
+
+    def _read_quantum(self):
+        text = self.quantum.value.strip()
+        if text == "":
+            raise FieldError("The time quantum is empty.", ("quantum", None))
+        value = int(text)
+        if value < 1:
+            raise FieldError("The time quantum must be at least 1.", ("quantum", None))
+        if value > MAX_BURST:
+            raise FieldError("The time quantum is too large (the limit is %d)." % MAX_BURST,
+                             ("quantum", None))
+        return value
+
+    def _collect(self):
+        count = self.count_value()
+        if count < 1:
+            raise FieldError("How many patients? Type a number from 1 to %d." % MAX_PROCESSES,
+                             ("count", None))
+        if count > MAX_PROCESSES:
+            raise FieldError("The department holds at most %d patients." % MAX_PROCESSES,
+                             ("count", None))
+        spec = core.algorithm(self.algorithm)
+        processes = []
+        for index in range(count):
+            arrival = self._read(index, "arrival", "Arrival time", 0, MAX_ARRIVAL)
+            burst = self._read(index, "burst", "Burst time", 1, MAX_BURST)
+            priority = 0
+            if spec.needs_priority:
+                priority = self._read(index, "priority", "Priority", 1, 99)
+            processes.append(core.Process("P%d" % (index + 1), arrival, burst, priority, index))
+        return processes
+
+    # -- drawing ------------------------------------------------------------
+    def draw(self, surface):
+        ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
+        self.draw_header(surface)
+        self.draw_team(surface)
+        self.draw_legend(surface)
+        self.draw_inputs(surface)
+        self.draw_algorithms(surface)
+
+    def draw_header(self, surface):
+        self.text.draw(surface, "CPU Scheduling GUI", (40, 26), size=34, color=theme.TEXT, bold=True)
+        self.text.draw(surface, "Emergency Department: every patient is a process, every treatment is a burst",
+                       (42, 68), size=15, color=theme.MUTED)
+        self.text.draw(surface, "Operating Systems project", (CANVAS_RIGHT, 30), size=13,
+                       color=theme.FAINT, anchor="topright")
+        self.text.draw(surface, "six CPU scheduling algorithms", (CANVAS_RIGHT, 50), size=13,
+                       color=theme.FAINT, anchor="topright")
+
+    def draw_team(self, surface):
+        ui.panel(surface, TEAM_PANEL)
+        self.text.heading(surface, "Team", (TEAM_PANEL.x + 20, TEAM_PANEL.y + 18),
+                          TEAM_PANEL.width - 40, theme.FAINT)
+        y = TEAM_PANEL.y + 56
+        for index, (name, student_id) in enumerate(team.TEAM):
+            dot = theme.AMBER if index == 0 else theme.LINE
+            pygame.draw.circle(surface, dot, (TEAM_PANEL.x + 26, y + 9), 3)
+            self.text.draw(surface, name, (TEAM_PANEL.x + 40, y), size=15, color=theme.TEXT)
+            label = student_id if student_id else "ID: ______"
+            color = theme.MUTED if student_id else theme.FAINT
+            self.text.draw(surface, label, (TEAM_PANEL.x + 40, y + 19), size=12,
+                           color=color, mono=True)
+            y += 50
+
+    def draw_legend(self, surface):
+        ui.panel(surface, LEGEND_PANEL)
+        self.text.heading(surface, "How it works", (LEGEND_PANEL.x + 20, LEGEND_PANEL.y + 18),
+                          LEGEND_PANEL.width - 40, theme.FAINT)
+        lines = [
+            ("Arrival time", "when the patient walks in"),
+            ("Burst time", "how long the treatment takes"),
+            ("The algorithm", "decides who is treated next"),
+        ]
+        y = LEGEND_PANEL.y + 56
+        for head, body in lines:
+            self.text.draw(surface, head, (LEGEND_PANEL.x + 20, y), size=13, color=theme.AMBER)
+            self.text.draw(surface, body, (LEGEND_PANEL.x + 20, y + 18), size=12, color=theme.MUTED)
+            y += 46
+        self.text.draw(surface, "Wait, turnaround and completion", (LEGEND_PANEL.x + 20, LEGEND_PANEL.bottom - 56),
+                       size=12, color=theme.FAINT)
+        self.text.draw(surface, "times are shown for every patient.", (LEGEND_PANEL.x + 20, LEGEND_PANEL.bottom - 40),
+                       size=12, color=theme.FAINT)
+
+    def draw_inputs(self, surface):
+        ui.panel(surface, INPUT_PANEL)
+        x = INPUT_PANEL.x + 24
+        self.text.heading(surface, "Patients", (x, INPUT_PANEL.y + 18), INPUT_PANEL.width - 48)
+
+        self.text.draw(surface, "How many patients?", (x, INPUT_PANEL.y + 60), size=14, color=theme.MUTED)
+        self.text.draw(surface, "type a number from 1 to %d" % MAX_PROCESSES,
+                       (x + 156, INPUT_PANEL.y + 63), size=12, color=theme.FAINT)
+        self.count.focused = self.focus == ("count", None)
+        self.count.draw(surface, self.text, error=self.error_field == ("count", None))
+
+        header_y = INPUT_PANEL.y + 154
+        self.text.draw(surface, "#", (x, header_y), size=11, color=theme.FAINT, bold=True)
+        for name in FIELDS:
+            if name == "priority" and not core.algorithm(self.algorithm).needs_priority:
+                continue
+            rect = pygame.Rect(x + COLUMN_X[name], header_y - 2, COLUMN_W, 18)
+            self.text.draw(surface, HEADINGS[name].upper(), rect.center, size=11,
+                           color=theme.FAINT, bold=True, anchor="center")
+
+        top = INPUT_PANEL.y + 184
+        for position in range(VISIBLE_ROWS):
+            index = self.scroll + position
+            if index >= self.visible_count():
+                break
+            y = top + position * ROW_H
+            if index % 2 == 0:
+                pygame.draw.rect(surface, theme.PANEL_LIGHT,
+                                 pygame.Rect(x - 10, y - 5, INPUT_PANEL.width - 28, ROW_H - 4),
+                                 border_radius=6)
+            self.text.draw(surface, "P%d" % (index + 1), (x + 4, y + 8), size=13,
+                           color=theme.MUTED, mono=True)
+            for name in FIELDS:
+                if name == "priority" and not core.algorithm(self.algorithm).needs_priority:
+                    continue
+                field = self.rows[index][name]
+                field.focused = self.focus == (index, name)
+                field.draw(surface, self.text, error=self.error_field == (index, name))
+
+        if self.visible_count() > VISIBLE_ROWS:
+            track = pygame.Rect(INPUT_PANEL.right - 18, top - 4, 4, VISIBLE_ROWS * ROW_H - 8)
+            pygame.draw.rect(surface, theme.LINE_SOFT, track, border_radius=2)
+            span = VISIBLE_ROWS / float(self.visible_count())
+            height = max(24, int(track.height * span))
+            offset = int((track.height - height) * self.scroll / float(self.visible_count() - VISIBLE_ROWS))
+            pygame.draw.rect(surface, theme.FAINT,
+                             pygame.Rect(track.x, track.y + offset, track.width, height),
+                             border_radius=2)
+
+        if self.error:
+            self.text.draw(surface, self.error, (x, INPUT_PANEL.bottom - 96), size=13, color=theme.RED)
+
+        for button in (self.buttons["example"], self.buttons["clear"]):
+            button.draw(surface, self.text)
+
+    def draw_algorithms(self, surface):
+        ui.panel(surface, ALGO_PANEL)
+        x = ALGO_PANEL.x + 24
+        self.text.heading(surface, "Algorithm", (x, ALGO_PANEL.y + 18), ALGO_PANEL.width - 48)
+
+        families = {
+            "fcfs": (86, 178, 214),
+            "sjf_np": (118, 200, 138),
+            "sjf_p": (118, 200, 138),
+            "prio_np": (232, 154, 46),
+            "prio_p": (232, 154, 46),
+            "rr": (152, 132, 214),
+        }
+        for index, spec in enumerate(core.ALGORITHMS):
+            rect = self.cards[spec.key]
+            chosen = self.algorithm == spec.key
+            tint = families.get(spec.key, theme.AMBER)
+            if chosen:
+                ui.shadow(surface, rect, 10, 6, 110)
+                ui.vgradient(surface, rect, theme.shade(tint, -108), theme.shade(tint, -132), radius=12)
+                ui.rounded(surface, rect, 12, tint, 2)
+            else:
+                ui.vgradient(surface, rect, (26, 31, 38), (20, 24, 30), radius=12)
+                ui.rounded(surface, rect, 12, theme.LINE_SOFT, 1)
+            pygame.draw.rect(surface, tint, pygame.Rect(rect.x, rect.y + 12, 4, rect.height - 24),
+                             border_radius=2)
+            badge = pygame.Rect(rect.x + 16, rect.y + 16, 24, 24)
+            pygame.draw.circle(surface, tint if chosen else theme.shade(tint, -70), badge.center, 12)
+            self.text.draw(surface, str(index + 1), badge.center, size=13,
+                           color=(16, 20, 24) if chosen else theme.TEXT, bold=True, anchor="center")
+            title_color = (16, 22, 28) if chosen else theme.TEXT
+            sub_color = (34, 46, 56) if chosen else theme.FAINT
+            self.text.draw(surface, spec.short, (rect.x + 48, rect.y + 14),
+                           size=14, color=title_color, bold=True)
+            self.text.draw(surface, spec.kind.lower(), (rect.x + 48, rect.y + 34), size=12,
+                           color=sub_color)
+            hint = "priority 1 = first" if spec.needs_priority else (
+                "time quantum" if spec.needs_quantum else "no priority needed")
+            self.text.draw(surface, hint, (rect.x + 48, rect.y + 52), size=11, color=sub_color)
+            if chosen:
+                tick = pygame.Rect(rect.right - 28, rect.bottom - 28, 18, 18)
+                pygame.draw.circle(surface, tint, tick.center, 9)
+                pygame.draw.lines(surface, (14, 18, 22), False,
+                                  [(tick.x + 4, tick.y + 9), (tick.x + 8, tick.y + 13),
+                                   (tick.x + 14, tick.y + 5)], 2)
+
+        if core.algorithm(self.algorithm).needs_quantum:
+            self.text.draw(surface, "Time quantum", (x, ALGO_PANEL.y + 360), size=13, color=theme.MUTED)
+            self.quantum.focused = self.focus == ("quantum", None)
+            self.quantum.draw(surface, self.text, error=self.error_field == ("quantum", None))
+            self.text.draw(surface, "how long one turn at the counter lasts",
+                           (x + 112, ALGO_PANEL.y + 402), size=12, color=theme.FAINT)
+
+        self.text.draw(surface, self.app.algorithm_note(self.algorithm),
+                       (x, ALGO_PANEL.y + 452), size=13, color=theme.MUTED)
+
+        self.buttons["start"].draw(surface, self.text)
+        self.text.draw(surface, "Enter starts, Tab moves between boxes",
+                       (ALGO_PANEL.x + ALGO_PANEL.width // 2, ALGO_PANEL.bottom - 22),
+                       size=12, color=theme.FAINT, anchor="center")
+
+
+class FieldError(ValueError):
+    def __init__(self, message, field=None):
+        super().__init__(message)
+        self.field = field
+
+
+CANVAS_RIGHT = theme.CANVAS_W - 40

@@ -1,0 +1,719 @@
+"""The emergency department: patients queue, the chosen rule picks who gets the
+treatment room, and the numbers fill in while the shift runs."""
+
+import math
+
+import pygame
+
+import theme
+import ui
+
+SCENE = pygame.Rect(24, 76, 872, 470)
+SIDE = pygame.Rect(912, 76, 344, 636)
+GANTT = pygame.Rect(24, 558, 872, 154)
+FOOTER = pygame.Rect(24, 724, 1232, 56)
+
+FLOOR_Y = 480
+DOOR_X = 74
+SERVED_X = 742
+EXIT_X = 1010
+QUEUE_START = 146
+QUEUE_STEP = 78
+QUEUE_SLOTS = 7
+
+WALL_TOP = SCENE.top + 8
+WALL_BOTTOM = 410
+
+
+def patient(surface, x, feet_y, color, facing=1, bob=0.0, served=False, scale=1.0,
+            walking=False, alpha=255, sitting=False):
+    """One patient: gown, head, arms, legs, and a triage band on the wrist."""
+    width, height = int(84 * scale), int(168 * scale)
+    layer = pygame.Surface((width, height), pygame.SRCALPHA)
+    cx = width // 2
+    gown = theme.shade(color, 8)
+    gown_dark = theme.shade(color, -40)
+    skin = (231, 194, 160)
+    hair = (52, 40, 34)
+
+    if sitting:
+        base = height - 26 - int(bob)
+        pygame.draw.ellipse(layer, (0, 0, 0, 70), pygame.Rect(cx - 24, height - 12, 48, 10))
+        # legs forward from the seat, shins down
+        pygame.draw.rect(layer, gown_dark, pygame.Rect(cx - 16, base - 22, 42, 16), border_radius=7)
+        pygame.draw.rect(layer, gown_dark, pygame.Rect(cx + 14, base - 22, 14, 26), border_radius=6)
+        body = pygame.Rect(cx - 18, base - 64, 38, 46)
+        pygame.draw.rect(layer, gown, body, border_radius=13)
+        pygame.draw.rect(layer, theme.shade(gown, 22), pygame.Rect(cx - 11, base - 52, 24, 24),
+                         border_radius=8)
+        head_y = base - 80
+    else:
+        base = height - 12 - int(bob)
+        pygame.draw.ellipse(layer, (0, 0, 0, 80), pygame.Rect(cx - 23, height - 18, 46, 13))
+        body = pygame.Rect(cx - 19, base - 58, 38, 56)
+        pygame.draw.rect(layer, gown, body, border_radius=15)
+        pygame.draw.rect(layer, theme.shade(gown, 22), pygame.Rect(cx - 13, base - 40, 26, 30),
+                         border_radius=9)
+        pygame.draw.ellipse(layer, gown_dark, pygame.Rect(cx - 15, base - 4, 14, 8))
+        pygame.draw.ellipse(layer, gown_dark, pygame.Rect(cx + 1, base - 4, 14, 8))
+        pygame.draw.rect(layer, skin, pygame.Rect(cx - 24, base - 50, 8, 30), border_radius=4)
+        pygame.draw.rect(layer, skin, pygame.Rect(cx + 16, base - 50, 8, 30), border_radius=4)
+        head_y = base - 74
+
+    head = int(17 * scale)
+    pygame.draw.circle(layer, skin, (cx, head_y), head)
+    pygame.draw.arc(layer, hair, pygame.Rect(cx - head, head_y - head, head * 2, head * 2), 0.6, 2.6, 5)
+    pygame.draw.circle(layer, (34, 28, 26), (cx - int(6 * scale), head_y - 1), max(1, int(2 * scale)))
+    pygame.draw.circle(layer, (34, 28, 26), (cx + int(5 * scale), head_y - 1), max(1, int(2 * scale)))
+    if walking:
+        pygame.draw.arc(layer, gown_dark, pygame.Rect(cx - 7, head_y + 6, 14, 8), 3.4, 6.0, 2)
+    # triage band
+    pygame.draw.rect(layer, color, pygame.Rect(cx + 15, (base - 22) if not sitting else (base - 40),
+                                               9, 5), border_radius=2)
+    if served:
+        pygame.draw.ellipse(layer, theme.AMBER, pygame.Rect(cx - 32, height - 24, 64, 18), 3)
+
+    layer.set_alpha(alpha)
+    surface.blit(layer, (int(x) - cx, int(feet_y) - height + 12))
+
+
+def doctor(surface, x, feet_y, busy, walking=False, facing=1):
+    """The doctor: white coat, stethoscope, and a chart in one hand."""
+    width, height = 96, 190
+    layer = pygame.Surface((width, height), pygame.SRCALPHA)
+    cx = width // 2
+    base = height - 14
+    coat = (238, 241, 244)
+    coat_shade = (198, 206, 214)
+
+    pygame.draw.ellipse(layer, (0, 0, 0, 80), pygame.Rect(cx - 25, height - 18, 50, 12))
+    pygame.draw.rect(layer, (46, 56, 70), pygame.Rect(cx - 17, base - 30, 14, 28), border_radius=5)
+    pygame.draw.rect(layer, (46, 56, 70), pygame.Rect(cx + 3, base - 30, 14, 28), border_radius=5)
+    body = pygame.Rect(cx - 22, base - 106, 44, 82)
+    pygame.draw.rect(layer, coat, body, border_radius=13)
+    pygame.draw.polygon(layer, coat_shade, [(cx - 8, base - 104), (cx, base - 66), (cx + 8, base - 104)])
+    pygame.draw.rect(layer, (74, 128, 190), pygame.Rect(cx - 7, base - 100, 14, 26), border_radius=4)
+
+    head_y = base - 122
+    pygame.draw.circle(layer, (222, 178, 142), (cx, head_y), 18)
+    pygame.draw.arc(layer, (48, 38, 32), pygame.Rect(cx - 18, head_y - 18, 36, 36), 0.5, 2.7, 5)
+    pygame.draw.circle(layer, (40, 32, 28), (cx - 6, head_y), 2)
+    pygame.draw.circle(layer, (40, 32, 28), (cx + 6, head_y), 2)
+    pygame.draw.arc(layer, (150, 104, 84), pygame.Rect(cx - 7, head_y + 5, 14, 9), 3.3, 6.0, 2)
+
+    # stethoscope
+    pygame.draw.arc(layer, (60, 70, 84), pygame.Rect(cx - 16, base - 96, 32, 40), 0.4, 2.7, 3)
+    pygame.draw.circle(layer, (60, 70, 84), (cx + 13, base - 62), 4)
+
+    arm = base - 96 + (int(4 * busy) if busy else 0)
+    pygame.draw.line(layer, coat, (cx - 20, base - 92), (cx - 34, arm + 26), 9)
+    pygame.draw.line(layer, coat, (cx + 20, base - 92), (cx + 34, arm + 18), 9)
+    if busy:
+        pygame.draw.rect(layer, (246, 246, 240), pygame.Rect(cx + 28, arm + 14, 16, 20), border_radius=3)
+        pygame.draw.line(layer, (150, 160, 172), (cx + 31, arm + 20), (cx + 41, arm + 20), 2)
+
+    surface.blit(layer, (int(x) - cx, int(feet_y) - height + 14))
+
+
+class EmergencyRoom:
+    def __init__(self, app, schedule):
+        self.app = app
+        self.text = app.text
+        self.schedule = schedule
+        self.processes = schedule.processes
+        self.colors = {p.pid: theme.patient_color(i) for i, p in enumerate(self.processes)}
+        if any(p.priority for p in self.processes):
+            self.colors = {p.pid: theme.TRIAGE.get(p.priority, theme.MUTED) for p in self.processes}
+        self.order = {p.pid: i for i, p in enumerate(self.processes)}
+        self.clock = 0.0
+        self.speeds = [1.0, 2.0, 4.0]
+        self.speed_index = 1
+        self.playing = True
+        self.finished = False
+        self.finished_for = 0.0
+        self.time = 0.0
+        self.x = {p.pid: DOOR_X - 70 for p in self.processes}
+        self.show_results = False
+        self.focus_pid = None
+        self.flash = 0.0
+        self.last_completed = set()
+        self._build_buttons()
+
+    # -- buttons ------------------------------------------------------------
+    def _build_buttons(self):
+        self.buttons = {
+            "pause": ui.Button((FOOTER.x, FOOTER.y + 4, 132, 44), "Pause", self.toggle_pause,
+                               style="ghost", size=15),
+            "replay": ui.Button((FOOTER.x + 340, FOOTER.y + 4, 116, 44), "Replay", self.replay,
+                                style="ghost", size=15),
+            "menu": ui.Button((FOOTER.x + 468, FOOTER.y + 4, 116, 44), "New shift", self.to_menu,
+                              style="ghost", size=15),
+            "speed1": ui.Button((FOOTER.x + 152, FOOTER.y + 4, 54, 44), "1x",
+                                lambda: self.set_speed(0), style="quiet", size=15),
+            "speed2": ui.Button((FOOTER.x + 212, FOOTER.y + 4, 54, 44), "2x",
+                                lambda: self.set_speed(1), style="quiet", size=15),
+            "speed4": ui.Button((FOOTER.x + 272, FOOTER.y + 4, 54, 44), "4x",
+                                lambda: self.set_speed(2), style="quiet", size=15),
+            "results": ui.Button((FOOTER.x + 600, FOOTER.y + 4, 190, 44), "Full report",
+                                 self.open_results, style="primary", size=15),
+        }
+
+    def toggle_pause(self):
+        if self.finished:
+            self.replay()
+            return
+        self.playing = not self.playing
+
+    def set_speed(self, index):
+        self.speed_index = index
+
+    def replay(self):
+        self.clock = 0.0
+        self.playing = True
+        self.finished = False
+        self.finished_for = 0.0
+        self.show_results = False
+        self.last_completed = set()
+        for pid in self.x:
+            self.x[pid] = DOOR_X - 70
+
+    def to_menu(self):
+        self.app.to_menu()
+
+    def open_results(self):
+        self.show_results = True
+
+    # -- state --------------------------------------------------------------
+    def current_frame(self):
+        if self.finished:
+            return None
+        index = int(min(self.clock, max(0, self.schedule.makespan - 0.0001)))
+        return self.schedule.frame_at(index)
+
+    def update(self, dt):
+        self.time += dt
+        if self.playing and not self.finished:
+            self.clock += dt * self.speeds[self.speed_index]
+            if self.clock >= self.schedule.makespan:
+                self.clock = float(self.schedule.makespan)
+                self.finished = True
+                self.playing = False
+        if self.finished:
+            self.finished_for += dt
+            if self.finished_for > 0.9:
+                self.show_results = True
+
+        frame = self.current_frame()
+        self.focus_pid = frame.running if frame else None
+        for process in self.processes:
+            target = self._target(process)
+            step = min(1.0, dt * 6.5)
+            self.x[process.pid] += (target - self.x[process.pid]) * step
+
+        just_done = {pid for pid, done in self.schedule.completion.items()
+                     if done <= self.clock and pid not in self.last_completed}
+        if just_done:
+            self.flash = 0.5
+        self.last_completed |= just_done
+        self.flash = max(0.0, self.flash - dt)
+
+    def _target(self, process):
+        pid = process.pid
+        if self.clock < process.arrival:
+            return DOOR_X - 70
+        if self.clock >= self.schedule.completion[pid]:
+            return EXIT_X
+        frame = self.current_frame()
+        if frame and frame.running == pid:
+            return SERVED_X
+        if frame and pid in frame.waiting:
+            place = frame.waiting.index(pid)
+            if place < QUEUE_SLOTS:
+                return QUEUE_START + place * QUEUE_STEP
+            return QUEUE_START + (QUEUE_SLOTS - 1) * QUEUE_STEP
+        return DOOR_X - 70
+
+    # -- events -------------------------------------------------------------
+    def handle(self, event):
+        if self.show_results:
+            if event.type == pygame.KEYDOWN:
+                if event.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
+                    self.show_results = False
+                elif event.key == pygame.K_r:
+                    self.replay()
+            for button in self.app.overlay_buttons.values():
+                if button.handle(event):
+                    return
+            return
+
+        for button in self.buttons.values():
+            if button.handle(event):
+                return
+
+        if event.type != pygame.KEYDOWN:
+            return
+        if event.key == pygame.K_SPACE:
+            self.toggle_pause()
+        elif event.key == pygame.K_1:
+            self.set_speed(0)
+        elif event.key == pygame.K_2:
+            self.set_speed(1)
+        elif event.key == pygame.K_3:
+            self.set_speed(2)
+        elif event.key == pygame.K_r:
+            self.replay()
+        elif event.key == pygame.K_ESCAPE:
+            self.to_menu()
+        elif event.key == pygame.K_TAB:
+            self.open_results()
+
+    # -- drawing ------------------------------------------------------------
+    def draw(self, surface):
+        ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
+        self.draw_header(surface)
+        self.draw_scene(surface)
+        self.draw_gantt(surface)
+        self.draw_side(surface)
+        self.draw_footer(surface)
+        if self.show_results:
+            self.draw_results(surface)
+
+    def draw_header(self, surface):
+        self.text.draw(surface, "CPU Scheduling GUI", (24, 22), size=22, color=theme.TEXT, bold=True)
+        spec = self.schedule
+        label = spec.algorithm if spec.quantum is None else "%s · q=%d" % (spec.algorithm, spec.quantum)
+        badge = pygame.Rect(250, 22, 0, 32)
+        width = self.text.width(label, 14, True) + 28
+        badge.width = width
+        ui.rounded(surface, badge, 8, theme.PANEL_LIGHT, 1, theme.LINE)
+        self.text.draw(surface, label, badge.center, size=14, color=theme.AMBER, bold=True, anchor="center")
+
+        moment = int(min(self.clock, self.schedule.makespan))
+        self.text.draw(surface, "t = %d / %d" % (moment, self.schedule.makespan),
+                       (theme.CANVAS_W - 24, 22), size=22, color=theme.TEXT, bold=True,
+                       mono=True, anchor="topright")
+        state = "paused" if not self.playing and not self.finished else (
+            "shift complete" if self.finished else "%gx speed" % self.speeds[self.speed_index])
+        self.text.draw(surface, state, (theme.CANVAS_W - 24, 50), size=12, color=theme.MUTED,
+                       anchor="topright")
+
+    def draw_scene(self, surface):
+        ui.panel(surface, SCENE, fill=(14, 17, 21))
+        inner = SCENE.inflate(-4, -4)
+
+        wall = pygame.Rect(inner.x, inner.y, inner.width, WALL_BOTTOM - inner.y)
+        ui.vgradient(surface, wall, (24, 29, 35), (38, 45, 54))
+        for x in range(wall.x, wall.right, 104):
+            pygame.draw.line(surface, (35, 42, 49), (x, wall.y), (x, WALL_BOTTOM), 2)
+        pygame.draw.rect(surface, (54, 63, 72), pygame.Rect(wall.x, wall.y, wall.width, 9))
+
+        sign = pygame.Rect(wall.x + 26, wall.y + 26, 232, 48)
+        ui.rounded(surface, sign, 8, (146, 32, 36))
+        self.text.draw(surface, "EMERGENCY", sign.center, size=24, color=(255, 240, 232),
+                       bold=True, anchor="center")
+        self.text.draw(surface, "waiting room", (sign.x, sign.bottom + 8), size=11, color=theme.FAINT)
+
+        # wall clock showing the simulated minute
+        clock = pygame.Rect(wall.x + 430, wall.y + 22, 62, 62)
+        pygame.draw.circle(surface, (18, 22, 26), clock.center, 31)
+        pygame.draw.circle(surface, (70, 80, 90), clock.center, 31, 3)
+        minute = int(min(self.clock, self.schedule.makespan)) / float(max(1, self.schedule.makespan))
+        angle = math.radians(-90 + minute * 360)
+        pygame.draw.line(surface, theme.AMBER, clock.center,
+                         (clock.centerx + math.cos(angle) * 22, clock.centery + math.sin(angle) * 22), 3)
+        pygame.draw.circle(surface, theme.AMBER, clock.center, 3)
+        self.text.draw(surface, "t=%d" % int(min(self.clock, self.schedule.makespan)),
+                       (clock.centerx, clock.bottom + 6), size=11, color=theme.MUTED,
+                       mono=True, anchor="midtop")
+
+        # triage legend
+        legend_x = wall.right - 300
+        self.text.draw(surface, "TRIAGE", (legend_x, wall.y + 24), size=10, color=theme.FAINT, bold=True)
+        for row, (level, label) in enumerate(((1, "critical"), (2, "serious"), (3, "stable"))):
+            y = wall.y + 42 + row * 18
+            pygame.draw.rect(surface, theme.TRIAGE[level], pygame.Rect(legend_x, y, 10, 10), border_radius=3)
+            self.text.draw(surface, "%d %s" % (level, label), (legend_x + 18, y - 2), size=11,
+                           color=theme.MUTED)
+
+        # whiteboard with the rule of the day
+        board = pygame.Rect(wall.x + 186, wall.y + 88, 340, 100)
+        ui.shadow(surface, board, 8, 5, 90)
+        ui.vgradient(surface, board, (31, 38, 46), (24, 30, 37), radius=8)
+        ui.rounded(surface, board, 8, (72, 82, 96), 1)
+        pygame.draw.rect(surface, theme.AMBER, pygame.Rect(board.x + 14, board.y + 14, 3, 46), border_radius=2)
+        self.text.draw(surface, "TODAY'S RULE", (board.x + 26, board.y + 10), size=10,
+                       color=theme.AMBER, bold=True)
+        self.text.draw(surface, self.schedule.algorithm, (board.x + 26, board.y + 27), size=18,
+                       color=theme.TEXT, bold=True)
+        self.text.draw(surface, "waiting time = minutes in the waiting room",
+                       (board.x + 26, board.y + 62), size=11, color=theme.MUTED)
+        self.text.draw(surface, "turnaround = arrival to discharge",
+                       (board.x + 26, board.y + 78), size=11, color=theme.MUTED)
+
+        # doorway
+        door = pygame.Rect(inner.x + 4, WALL_BOTTOM - 172, 92, 172)
+        pygame.draw.rect(surface, (20, 24, 28), door,
+                         border_top_left_radius=10, border_top_right_radius=10)
+        pygame.draw.rect(surface, (74, 88, 100), door, 2,
+                         border_top_left_radius=10, border_top_right_radius=10)
+        self.text.draw(surface, "ENTRANCE", (door.centerx, door.bottom + 8), size=10,
+                       color=theme.FAINT, anchor="midtop")
+
+        # floor
+        floor = pygame.Rect(inner.x, WALL_BOTTOM, inner.width, inner.bottom - WALL_BOTTOM)
+        ui.vgradient(surface, floor, (36, 43, 51), (26, 31, 37))
+        for y in range(WALL_BOTTOM + 24, floor.bottom, 24):
+            pygame.draw.line(surface, (31, 37, 43), (inner.x, y), (inner.right, y), 2)
+        pygame.draw.line(surface, (60, 70, 80), (inner.x, WALL_BOTTOM), (inner.right, WALL_BOTTOM), 3)
+
+        # waiting room chairs
+        for slot in range(QUEUE_SLOTS):
+            cx = QUEUE_START + slot * QUEUE_STEP
+            back = pygame.Rect(cx - 30, FLOOR_Y - 96, 60, 38)
+            seat = pygame.Rect(cx - 30, FLOOR_Y - 60, 60, 14)
+            ui.rounded(surface, back, 5, (46, 54, 62))
+            ui.rounded(surface, seat, 4, (56, 65, 74))
+            pygame.draw.rect(surface, (40, 47, 54), pygame.Rect(cx - 26, FLOOR_Y - 46, 8, 30), border_radius=3)
+            pygame.draw.rect(surface, (40, 47, 54), pygame.Rect(cx + 18, FLOOR_Y - 46, 8, 30), border_radius=3)
+
+        # treatment bay
+        bed = pygame.Rect(SERVED_X - 62, FLOOR_Y - 62, 168, 20)
+        pygame.draw.rect(surface, (86, 96, 108), pygame.Rect(bed.x, bed.y + 18, bed.width, 8), border_radius=4)
+        pygame.draw.rect(surface, (222, 228, 234), bed, border_radius=8)
+        pygame.draw.rect(surface, (200, 208, 216), pygame.Rect(bed.x + 6, bed.y - 12, 40, 16), border_radius=6)
+        for leg_x in (bed.x + 14, bed.right - 22):
+            pygame.draw.rect(surface, (70, 80, 92), pygame.Rect(leg_x, bed.bottom + 4, 8, 34), border_radius=3)
+            pygame.draw.circle(surface, (52, 60, 70), (leg_x + 4, bed.bottom + 40), 6)
+        pygame.draw.rect(surface, (60, 110, 150), pygame.Rect(bed.x + 96, bed.y + 2, 66, 16), border_radius=5)
+
+        # wall mounted vitals monitor above the bed
+        screen = pygame.Rect(bed.x + 12, 232, 92, 56)
+        pygame.draw.line(surface, (58, 66, 76), (screen.centerx, screen.bottom), (screen.centerx, bed.y - 8), 4)
+        ui.rounded(surface, screen, 6, (12, 16, 20))
+        ui.rounded(surface, screen, 6, (66, 76, 88), 2)
+        points = []
+        for step in range(30):
+            px = screen.x + 7 + step * 2.6
+            phase = (step + int(self.time * 22)) % 11
+            height = 0 if phase not in (5, 6) else (-15 if phase == 5 else 7)
+            points.append((px, screen.centery + 6 + height))
+        pygame.draw.lines(surface, (86, 220, 140), False, points, 2)
+        self.text.draw(surface, "HR 78", (screen.x + 7, screen.y + 4), size=10, color=(120, 200, 160))
+
+        ui.light_pool(surface, (bed.centerx + 10, bed.y - 40), 190, (255, 226, 178), 30)
+        pygame.draw.polygon(surface, (54, 62, 72),
+                            [(bed.centerx - 34, inner.y + 10), (bed.centerx + 34, inner.y + 10),
+                             (bed.centerx + 62, inner.y + 34), (bed.centerx - 62, inner.y + 34)])
+        pygame.draw.ellipse(surface, (255, 244, 214),
+                            pygame.Rect(bed.centerx - 40, inner.y + 30, 80, 14))
+        ui.light_pool(surface, (bed.centerx, inner.y + 40), 150, (255, 236, 196), 22)
+
+        doctor(surface, bed.x - 52, FLOOR_Y - 4, self.focus_pid is not None)
+
+        ui.vignette(surface, inner, 110)
+
+        frame = self.current_frame()
+        waiting = list(frame.waiting) if frame else []
+        served = frame.running if frame else None
+
+        if len(waiting) > QUEUE_SLOTS:
+            extra = len(waiting) - QUEUE_SLOTS
+            label = "+%d more waiting" % extra
+            width = self.text.width(label, 11) + 20
+            chip = pygame.Rect(0, 0, width, 22)
+            chip.midbottom = (QUEUE_START + (QUEUE_SLOTS - 1) * QUEUE_STEP, FLOOR_Y - 150)
+            ui.rounded(surface, chip, 6, (44, 52, 60), 1, theme.LINE)
+            self.text.draw(surface, label, chip.center, size=11, color=theme.MUTED, anchor="center")
+
+        people = []
+        for process in self.processes:
+            x = self.x[process.pid]
+            if x < DOOR_X - 22:
+                continue
+            state = "done" if self.clock >= self.schedule.completion[process.pid] else (
+                "served" if process.pid == served else "queue")
+            people.append((x, process, state))
+        people.sort(key=lambda item: item[0])
+
+        for x, process, state in people:
+            color = self.colors[process.pid]
+            walking = abs(self._target(process) - x) > 4
+            bob = abs(math.sin(self.time * 8 + self.order[process.pid])) * 3 if walking else 0
+            alpha = 255
+            if state == "done":
+                alpha = max(0, min(255, int(255 * (EXIT_X + 30 - x) / 70.0)))
+            if state == "served" and abs(x - SERVED_X) < 8:
+                self._on_bed(surface, bed, process, color)
+            else:
+                patient(surface, int(x), FLOOR_Y, color, facing=1, bob=bob,
+                        served=(state == "served"), walking=walking, alpha=alpha,
+                        sitting=(state == "queue" and not walking))
+            self._draw_bubble(surface, x, process, state)
+
+    def _on_bed(self, surface, bed, process, color):
+        """The patient in the treatment room, lying under a blanket."""
+        pillow = pygame.Rect(bed.x + 8, bed.y - 22, 46, 22)
+        ui.rounded(surface, pillow, 7, (240, 244, 246))
+        blanket = pygame.Rect(bed.x + 54, bed.y - 22, 108, 24)
+        ui.rounded(surface, blanket, 9, (62, 112, 152))
+        pygame.draw.line(surface, (46, 88, 122), (blanket.x + 6, blanket.y + 6),
+                         (blanket.right - 6, blanket.y + 6), 2)
+        pygame.draw.circle(surface, (231, 194, 160), (bed.x + 30, bed.y - 26), 16)
+        pygame.draw.arc(surface, (52, 40, 34), pygame.Rect(bed.x + 14, bed.y - 42, 32, 32), 0.5, 2.7, 5)
+        pygame.draw.rect(surface, color, pygame.Rect(bed.x + 52, bed.y - 18, 12, 6), border_radius=2)
+
+    def _draw_bubble(self, surface, x, process, state):
+        if state == "done":
+            return
+        color = self.colors[process.pid]
+        label = process.pid
+        width = self.text.width(label, 12, True, True) + 22
+        bubble = pygame.Rect(0, 0, width + 12, 26)
+        bubble.midbottom = (int(x), FLOOR_Y - 108)
+        if state == "served":
+            ui.light_pool(surface, bubble.center, 46, (255, 208, 120), 34)
+        ui.shadow(surface, bubble, 6, 4, 90)
+        ui.rounded(surface, bubble, 13, (247, 250, 252), 2, color)
+        pygame.draw.circle(surface, color, (bubble.x + 13, bubble.centery), 5)
+        self.text.draw(surface, label, (bubble.x + 22, bubble.y + 5), size=12,
+                       color=theme.shade(color, -70), bold=True, mono=True)
+        if state == "served":
+            total = process.burst
+            left = self.schedule.remaining_at(
+                int(min(self.clock, self.schedule.makespan - 0.0001)), process.pid)
+            bar = pygame.Rect(0, 0, 62, 8)
+            bar.midtop = (int(x), bubble.top - 16)
+            ui.progress(surface, bar, left / float(total) if total else 0, theme.AMBER)
+            self.text.draw(surface, "%d min left" % left, (bar.centerx, bar.top - 4), size=10,
+                           color=theme.AMBER, anchor="midbottom")
+
+    def draw_gantt(self, surface):
+        ui.panel(surface, GANTT)
+        self.text.draw(surface, "TREATMENT TIMELINE", (GANTT.x + 16, GANTT.y + 12), size=11,
+                       color=theme.FAINT, bold=True)
+        self.text.draw(surface, "one block per turn in the treatment room", (GANTT.right - 16, GANTT.y + 13),
+                       size=11, color=theme.FAINT, anchor="topright")
+
+        track = pygame.Rect(GANTT.x + 16, GANTT.y + 40, GANTT.width - 32, 52)
+        pygame.draw.rect(surface, theme.FIELD, track, border_radius=6)
+        total = max(1, self.schedule.makespan)
+        scale = track.width / float(total)
+
+        for segment in self.schedule.segments:
+            if segment.start >= self.clock:
+                continue
+            end = min(segment.end, self.clock)
+            x0 = track.x + segment.start * scale
+            x1 = track.x + end * scale
+            rect = pygame.Rect(int(x0), track.y + 4, max(2, int(x1 - x0) - 1), track.height - 8)
+            color = self.colors.get(segment.pid, theme.AMBER)
+            ui.rounded(surface, rect, 4, color)
+            if rect.width > 24:
+                self.text.draw(surface, segment.pid, rect.center, size=11, color=theme.BG,
+                               bold=True, mono=True, anchor="center")
+
+        playhead = track.x + int(min(self.clock, total) * scale)
+        pygame.draw.line(surface, theme.AMBER, (playhead, track.y - 6), (playhead, track.bottom + 6), 2)
+
+        step = 1
+        while total / step > 12:
+            step *= 2
+        for moment in range(0, total + 1, step):
+            x = track.x + moment * scale
+            pygame.draw.line(surface, theme.LINE_SOFT, (x, track.bottom), (x, track.bottom + 5))
+            self.text.draw(surface, str(moment), (x, track.bottom + 8), size=10, color=theme.FAINT,
+                           mono=True, anchor="midtop")
+        end_x = track.x + total * scale
+        self.text.draw(surface, str(total), (end_x, track.bottom + 8), size=10, color=theme.MUTED,
+                       mono=True, anchor="midtop")
+
+        self.text.draw(surface, "idle %d · busy %d · switches %d" %
+                       (self.schedule.idle_time, self.schedule.busy_time, self.schedule.context_switches),
+                       (GANTT.x + 16, GANTT.bottom - 26), size=11, color=theme.FAINT)
+
+    def draw_side(self, surface):
+        ui.panel(surface, SIDE)
+        x = SIDE.x + 16
+
+        self.text.draw(surface, "IN TREATMENT", (x, SIDE.y + 14), size=11, color=theme.AMBER, bold=True)
+        pygame.draw.line(surface, theme.LINE_SOFT, (x, SIDE.y + 32), (SIDE.right - 16, SIDE.y + 32))
+        frame = self.current_frame()
+        served = frame.running if frame else None
+        if served:
+            process = [p for p in self.processes if p.pid == served][0]
+            color = self.colors[served]
+            chip = pygame.Rect(x, SIDE.y + 34, 56, 30)
+            ui.rounded(surface, chip, 8, color)
+            self.text.draw(surface, served, chip.center, size=14, color=theme.BG, bold=True,
+                           mono=True, anchor="center")
+            left = self.schedule.remaining_at(int(min(self.clock, self.schedule.makespan - 0.0001)), served)
+            self.text.draw(surface, "%d of %d min left" % (left, process.burst), (x + 68, SIDE.y + 36),
+                           size=13, color=theme.TEXT)
+            self.text.draw(surface, "arrived t=%d" % process.arrival, (x + 68, SIDE.y + 52),
+                           size=11, color=theme.MUTED)
+            bar = pygame.Rect(x, SIDE.y + 70, SIDE.width - 32, 8)
+            ui.progress(surface, bar, left / float(process.burst) if process.burst else 0, color)
+        else:
+            self.text.draw(surface, "the treatment room is empty", (x, SIDE.y + 40), size=13, color=theme.FAINT)
+
+        pygame.draw.line(surface, theme.LINE_SOFT, (x, SIDE.y + 96), (SIDE.right - 16, SIDE.y + 96))
+
+        self.text.draw(surface, "RESULTS", (x, SIDE.y + 108), size=11, color=theme.FAINT, bold=True)
+        self.text.draw(surface, "as they finish", (SIDE.right - 16, SIDE.y + 109), size=11,
+                       color=theme.FAINT, anchor="topright")
+
+        columns = [("P", 0), ("AT", 48), ("BT", 88), ("CT", 130), ("TAT", 180), ("WT", 236)]
+        header_y = SIDE.y + 132
+        for label, offset in columns:
+            self.text.draw(surface, label, (x + offset, header_y), size=10, color=theme.FAINT,
+                           bold=True, mono=True)
+        pygame.draw.line(surface, theme.LINE_SOFT, (x, header_y + 16), (SIDE.right - 16, header_y + 16))
+
+        rows = self.schedule.rows()
+        step = 20 if len(rows) <= 20 else 18
+        y = header_y + 22
+        for index, row in enumerate(rows):
+            if index % 2 == 1:
+                pygame.draw.rect(surface, theme.PANEL_LIGHT, pygame.Rect(x - 4, y - 3, SIDE.width - 24, 19),
+                                 border_radius=4)
+            done = row["completion"] <= self.clock
+            color = theme.TEXT if done else theme.FAINT
+            self.text.draw(surface, row["pid"], (x + 2, y), size=11, color=color, mono=True)
+            for key, offset in (("arrival", 48), ("burst", 88), ("completion", 130),
+                                ("turnaround", 180), ("waiting", 236)):
+                text = str(row[key]) if done or key in ("arrival", "burst") else "·"
+                shade = color if key not in ("completion", "turnaround", "waiting") or done else theme.FAINT
+                self.text.draw(surface, text, (x + offset, y), size=11, color=shade, mono=True)
+            y += step
+
+        line_y = y + 18
+        frame = self.current_frame()
+        waiting = list(frame.waiting) if frame else []
+        if waiting:
+            self.text.draw(surface, "WAITING ROOM, NEXT FIRST", (x, line_y), size=11,
+                           color=theme.AMBER, bold=True)
+            pygame.draw.line(surface, theme.LINE_SOFT, (x, line_y + 16), (SIDE.right - 16, line_y + 16))
+            line_y += 18
+            for place, pid in enumerate(waiting[:10]):
+                process = [p for p in self.processes if p.pid == pid][0]
+                color = self.colors.get(pid, theme.MUTED)
+                pygame.draw.rect(surface, color, pygame.Rect(x + 2, line_y + 3, 6, 12), border_radius=3)
+                self.text.draw(surface, "%d." % (place + 1), (x + 14, line_y), size=11,
+                               color=theme.FAINT, mono=True)
+                self.text.draw(surface, pid, (x + 32, line_y), size=11, color=theme.TEXT, mono=True)
+                self.text.draw(surface, "burst %d" % process.burst, (x + 76, line_y), size=11,
+                               color=theme.MUTED)
+                line_y += 20
+            if len(waiting) > 10:
+                self.text.draw(surface, "+%d more" % (len(waiting) - 10), (x + 14, line_y), size=11,
+                               color=theme.FAINT)
+
+        finished = [row for row in rows if row["completion"] <= self.clock]
+        pygame.draw.line(surface, theme.LINE_SOFT, (x, SIDE.bottom - 76), (SIDE.right - 16, SIDE.bottom - 76))
+        if finished:
+            avg_wait = sum(r["waiting"] for r in finished) / float(len(finished))
+            avg_turn = sum(r["turnaround"] for r in finished) / float(len(finished))
+        else:
+            avg_wait = avg_turn = 0.0
+        self.text.draw(surface, "average", (x, SIDE.bottom - 62), size=11, color=theme.MUTED)
+        self.text.draw(surface, self.app.number(avg_turn), (x + 180, SIDE.bottom - 62), size=12,
+                       color=theme.GREEN, bold=True, mono=True)
+        self.text.draw(surface, self.app.number(avg_wait), (x + 236, SIDE.bottom - 62), size=12,
+                       color=theme.GREEN, bold=True, mono=True)
+        self.text.draw(surface, "%d of %d patients discharged" % (len(finished), len(rows)),
+                       (x, SIDE.bottom - 40), size=11, color=theme.FAINT)
+
+    def draw_footer(self, surface):
+        ui.panel(surface, FOOTER, fill=theme.PANEL)
+        self.buttons["results"].enabled = self.finished
+        self.buttons["pause"].label = "Resume" if not self.playing and not self.finished else "Pause"
+        for key in ("pause", "speed1", "speed2", "speed4", "replay", "menu"):
+            self.buttons[key].draw(surface, self.text)
+        for index, key in enumerate(("speed1", "speed2", "speed4")):
+            if index == self.speed_index:
+                rect = self.buttons[key].rect
+                ui.rounded(surface, rect, 8, theme.AMBER)
+                self.text.draw(surface, ["1x", "2x", "4x"][index], rect.center, size=15,
+                               color=(38, 28, 8), bold=True, anchor="center")
+        self.buttons["results"].draw(surface, self.text)
+        self.text.draw(surface, "Space pauses · 1 2 3 change speed · R replays · Esc goes back",
+                       (FOOTER.right - 16, FOOTER.y + 16), size=12, color=theme.FAINT, anchor="topright")
+
+    def draw_results(self, surface):
+        veil = pygame.Surface((theme.CANVAS_W, theme.CANVAS_H), pygame.SRCALPHA)
+        veil.fill((8, 6, 5, 200))
+        surface.blit(veil, (0, 0))
+
+        rows = self.schedule.rows()
+        step = 22 if len(rows) <= 16 else 18
+        height = 190 + len(rows) * step + 130
+        card = pygame.Rect(0, 0, 720, min(height, 730))
+        card.center = (theme.CANVAS_W // 2, theme.CANVAS_H // 2)
+        ui.shadow(surface, card, 16, 10, 140)
+        ui.panel(surface, card, fill=theme.PANEL, border=theme.LINE, radius=16)
+
+        ui.vgradient(surface, card, (30, 36, 44), (22, 27, 33), radius=16)
+        pygame.draw.rect(surface, theme.AMBER, pygame.Rect(card.x + 32, card.y + 26, 3, 16), border_radius=2)
+        self.text.draw(surface, "SHIFT COMPLETE", (card.x + 42, card.y + 26), size=12,
+                       color=theme.AMBER, bold=True)
+        self.text.draw(surface, "%d patients, %s" % (len(self.processes), self.schedule.algorithm),
+                       (card.x + 32, card.y + 46), size=22, color=theme.TEXT, bold=True)
+        if self.schedule.quantum:
+            self.text.draw(surface, "time quantum %d" % self.schedule.quantum,
+                           (card.right - 32, card.y + 54), size=12, color=theme.MUTED, anchor="topright")
+
+        columns = [("P", 0), ("Arrival", 70), ("Burst", 140), ("Completion", 210),
+                   ("Turnaround", 330), ("Waiting", 460)]
+        header_y = card.y + 96
+        for label, offset in columns:
+            self.text.draw(surface, label, (card.x + 32 + offset, header_y), size=11,
+                           color=theme.FAINT, bold=True)
+        pygame.draw.line(surface, theme.LINE_SOFT, (card.x + 32, header_y + 18),
+                         (card.right - 32, header_y + 18))
+
+        y = header_y + 26
+        for index, row in enumerate(rows):
+            if index % 2 == 1:
+                pygame.draw.rect(surface, theme.PANEL_LIGHT,
+                                 pygame.Rect(card.x + 24, y - 4, card.width - 48, step), border_radius=4)
+            color = self.colors.get(row["pid"], theme.TEXT)
+            pygame.draw.rect(surface, color, pygame.Rect(card.x + 32, y + 2, 5, 11), border_radius=2)
+            self.text.draw(surface, row["pid"], (card.x + 44, y), size=12, color=theme.TEXT,
+                           mono=True, bold=True)
+            for key, offset in (("arrival", 70), ("burst", 140), ("completion", 210),
+                                ("turnaround", 330), ("waiting", 460)):
+                self.text.draw(surface, str(row[key]), (card.x + 32 + offset, y), size=12,
+                               color=theme.TEXT, mono=True)
+            y += step
+
+        y += 4
+        pygame.draw.line(surface, theme.LINE, (card.x + 32, y), (card.right - 32, y))
+        y += 10
+        self.text.draw(surface, "Average", (card.x + 44, y), size=13, color=theme.MUTED)
+        self.text.draw(surface, self.app.number(self.schedule.avg_turnaround), (card.x + 32 + 330, y),
+                       size=13, color=theme.GREEN, mono=True, bold=True)
+        self.text.draw(surface, self.app.number(self.schedule.avg_waiting), (card.x + 32 + 460, y),
+                       size=13, color=theme.GREEN, mono=True, bold=True)
+
+        # a small copy of the finished Gantt
+        strip = pygame.Rect(card.x + 32, y + 34, card.width - 64, 34)
+        pygame.draw.rect(surface, theme.FIELD, strip, border_radius=5)
+        total = max(1, self.schedule.makespan)
+        scale = strip.width / float(total)
+        for segment in self.schedule.segments:
+            x0 = strip.x + segment.start * scale
+            x1 = strip.x + segment.end * scale
+            rect = pygame.Rect(int(x0), strip.y + 3, max(2, int(x1 - x0) - 1), strip.height - 6)
+            ui.rounded(surface, rect, 3, self.colors.get(segment.pid, theme.AMBER))
+
+        stats = "CPU busy %d%%   ·   total time %d   ·   idle %d   ·   switches %d" % (
+            round(self.schedule.utilisation * 100), self.schedule.makespan,
+            self.schedule.idle_time, self.schedule.context_switches)
+        self.text.draw(surface, stats, (card.x + 32, strip.bottom + 16), size=12, color=theme.MUTED)
+
+        self.app.overlay_buttons["replay"].rect = pygame.Rect(card.x + 32, card.bottom - 72, 150, 44)
+        self.app.overlay_buttons["menu"].rect = pygame.Rect(card.x + 194, card.bottom - 72, 190, 44)
+        self.app.overlay_buttons["close"].rect = pygame.Rect(card.right - 150, card.bottom - 72, 118, 44)
+        self.app.overlay_buttons["replay"].draw(surface, self.text)
+        self.app.overlay_buttons["menu"].draw(surface, self.text)
+        self.app.overlay_buttons["close"].draw(surface, self.text)
