@@ -14,6 +14,8 @@ LANG = "en"
 
 NEEDS_PACKAGES = ("Arabic needs arabic-reshaper and python-bidi. "
                   "Run: pip install -r requirements.txt")
+NEEDS_FONT = ("Arabic needs a font on this machine. "
+              "Install one, for example Noto Naskh Arabic.")
 
 ARABIC = {
     # setup screen
@@ -53,6 +55,7 @@ ARABIC = {
     "%s for %s must be a whole number.": "%s لـ %s يجب أن يكون عددًا صحيحًا.",
     "%s for %s must be at least %d.": "%s لـ %s يجب ألا يقل عن %d.",
     "%s for %s is too large (the limit is %d).": "%s لـ %s كبير جدًا (الحد الأقصى %d).",
+    "%s for %s must be 1, 2 or 3.": "%s لـ %s يجب أن يكون 1 أو 2 أو 3.",
     "The time quantum is empty.": "شريحة الوقت فارغة.",
     "The time quantum must be at least 1.": "شريحة الوقت يجب ألا تقل عن 1.",
     "The time quantum is too large (the limit is %d).":
