@@ -183,7 +183,11 @@ class Fonts:
             if arabic:
                 family = self.arabic()
                 if not family:
-                    raise RuntimeError(NO_ARABIC_FONT)
+                    # No Arabic font on this machine. The interface stays in
+                    # English and never asks for this font (see App.lang_label),
+                    # so this is only a safety net: draw with the normal font
+                    # instead of taking the window down.
+                    family = MONO_FONT if mono else UI_FONT
                 self.cache[key] = pygame.font.SysFont(family, size, bold=bold)
             else:
                 name = MONO_FONT if mono else UI_FONT
