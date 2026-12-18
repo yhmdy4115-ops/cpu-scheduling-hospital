@@ -14,11 +14,11 @@ VISIBLE_ROWS = 9
 ROW_H = 38
 
 EXAMPLE = [
-    (0, 5, 3),
-    (1, 3, 1),
-    (2, 8, 4),
-    (3, 2, 2),
-    (4, 4, 2),
+    (0, 5, 2),
+    (1, 3, 3),
+    (2, 8, 1),
+    (3, 2, 1),
+    (4, 4, 3),
 ]
 
 TEAM_PANEL = pygame.Rect(32, 104, 300, 372)
@@ -60,11 +60,7 @@ class SetupScreen:
     def _layout(self):
         left = INPUT_PANEL.x + 24
         self.count.rect = pygame.Rect(left, INPUT_PANEL.y + 92, 96, 40)
-        top = INPUT_PANEL.y + 184
-        for index, row in enumerate(self.rows):
-            y = top + index * ROW_H
-            for name in FIELDS:
-                row[name].rect = pygame.Rect(left + COLUMN_X[name], y, COLUMN_W, 30)
+        self._place_fields()
         self.quantum.rect = pygame.Rect(ALGO_PANEL.x + 24, ALGO_PANEL.y + 388, 96, 40)
         self.buttons["start"].rect = pygame.Rect(ALGO_PANEL.x + 24, ALGO_PANEL.y + 552,
                                                  ALGO_PANEL.width - 48, 56)
@@ -140,7 +136,29 @@ class SetupScreen:
     def update(self, dt):
         pass
 
+    def _place_fields(self):
+        left = INPUT_PANEL.x + 24
+        top = INPUT_PANEL.y + 184
+        for index, row in enumerate(self.rows):
+            position = index - self.scroll
+            inside = 0 <= position < VISIBLE_ROWS
+            for name in FIELDS:
+                if inside:
+                    row[name].rect = pygame.Rect(left + COLUMN_X[name], top + position * ROW_H,
+                                                 COLUMN_W, 30)
+                else:
+                    row[name].rect = pygame.Rect(-2000, -2000, COLUMN_W, 30)
+
+    def _sync_focus(self):
+        self.count.focused = self.focus == ("count", None)
+        self.quantum.focused = self.focus == ("quantum", None)
+        for index, row in enumerate(self.rows):
+            for name in FIELDS:
+                row[name].focused = self.focus == (index, name)
+
     def handle(self, event):
+        self._place_fields()
+        self._sync_focus()
         if event.type == pygame.MOUSEWHEEL:
             maximum = max(0, self.visible_count() - VISIBLE_ROWS)
             self.scroll = max(0, min(maximum, self.scroll - event.y))
@@ -208,10 +226,7 @@ class SetupScreen:
     def _count_changed(self):
         if self.count.value == "":
             return
-        count = self.count_value()
-        if count > MAX_PROCESSES:
-            self.count.set_value(str(MAX_PROCESSES))
-            count = MAX_PROCESSES
+        count = self.visible_count()
         self.scroll = max(0, min(self.scroll, max(0, count - VISIBLE_ROWS)))
         self.error = ""
         self.error_field = None
@@ -283,6 +298,7 @@ class SetupScreen:
         return processes
 
     def draw(self, surface):
+        self._place_fields()
         ui.vgradient(surface, surface.get_rect(), (19, 23, 29), (8, 10, 13))
         self.draw_header(surface)
         self.draw_team(surface)

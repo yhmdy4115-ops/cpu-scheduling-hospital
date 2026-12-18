@@ -122,6 +122,7 @@ class EmergencyRoom:
         self.speed_index = 1
         self.playing = True
         self.finished = False
+        self.reported = False
         self.finished_for = 0.0
         self.time = 0.0
         self.x = {p.pid: DOOR_X - 70 for p in self.processes}
@@ -162,6 +163,7 @@ class EmergencyRoom:
         self.clock = 0.0
         self.playing = True
         self.finished = False
+        self.reported = False
         self.finished_for = 0.0
         self.show_results = False
         self.last_completed = set()
@@ -190,8 +192,9 @@ class EmergencyRoom:
                 self.playing = False
         if self.finished:
             self.finished_for += dt
-            if self.finished_for > 0.9:
+            if self.finished_for > 0.9 and not self.reported:
                 self.show_results = True
+                self.reported = True
 
         frame = self.current_frame()
         self.focus_pid = frame.running if frame else None
@@ -412,6 +415,8 @@ class EmergencyRoom:
                 continue
             state = "done" if self.clock >= self.schedule.completion[process.pid] else (
                 "served" if process.pid == served else "queue")
+            if state == "queue" and process.pid in waiting and waiting.index(process.pid) >= QUEUE_SLOTS:
+                continue
             people.append((x, process, state))
         people.sort(key=lambda item: item[0])
 
@@ -549,7 +554,7 @@ class EmergencyRoom:
         pygame.draw.line(surface, theme.LINE_SOFT, (x, header_y + 16), (SIDE.right - 16, header_y + 16))
 
         rows = self.schedule.rows()
-        step = 20 if len(rows) <= 20 else 18
+        step = 20 if len(rows) <= 16 else 17
         y = header_y + 22
         for index, row in enumerate(rows):
             if index % 2 == 1:
@@ -568,12 +573,15 @@ class EmergencyRoom:
         line_y = y + 18
         frame = self.current_frame()
         waiting = list(frame.waiting) if frame else []
-        if waiting:
+        room = (SIDE.bottom - 84) - line_y - 18
+        capacity = room // 20
+        shown = min(10, capacity - 1) if waiting and capacity >= 2 else 0
+        if shown > 0:
             self.text.draw(surface, "WAITING ROOM, NEXT FIRST", (x, line_y), size=11,
                            color=theme.AMBER, bold=True)
             pygame.draw.line(surface, theme.LINE_SOFT, (x, line_y + 16), (SIDE.right - 16, line_y + 16))
             line_y += 18
-            for place, pid in enumerate(waiting[:10]):
+            for place, pid in enumerate(waiting[:shown]):
                 process = [p for p in self.processes if p.pid == pid][0]
                 color = self.colors.get(pid, theme.MUTED)
                 pygame.draw.rect(surface, color, pygame.Rect(x + 2, line_y + 3, 6, 12), border_radius=3)
@@ -583,8 +591,8 @@ class EmergencyRoom:
                 self.text.draw(surface, "burst %d" % process.burst, (x + 76, line_y), size=11,
                                color=theme.MUTED)
                 line_y += 20
-            if len(waiting) > 10:
-                self.text.draw(surface, "+%d more" % (len(waiting) - 10), (x + 14, line_y), size=11,
+            if len(waiting) > shown:
+                self.text.draw(surface, "+%d more" % (len(waiting) - shown), (x + 14, line_y), size=11,
                                color=theme.FAINT)
 
         finished = [row for row in rows if row["completion"] <= self.clock]
@@ -599,7 +607,8 @@ class EmergencyRoom:
                        color=theme.GREEN, bold=True, mono=True)
         self.text.draw(surface, self.app.number(avg_wait), (x + 236, SIDE.bottom - 62), size=12,
                        color=theme.GREEN, bold=True, mono=True)
-        self.text.draw(surface, "%d of %d patients discharged" % (len(finished), len(rows)),
+        self.text.draw(surface, "%d of %d patient%s discharged" % (len(finished), len(rows),
+                                                                  "" if len(rows) == 1 else "s"),
                        (x, SIDE.bottom - 40), size=11, color=theme.FAINT)
 
     def draw_footer(self, surface):
@@ -635,7 +644,9 @@ class EmergencyRoom:
         pygame.draw.rect(surface, theme.AMBER, pygame.Rect(card.x + 32, card.y + 26, 3, 16), border_radius=2)
         self.text.draw(surface, "SHIFT COMPLETE", (card.x + 42, card.y + 26), size=12,
                        color=theme.AMBER, bold=True)
-        self.text.draw(surface, "%d patients, %s" % (len(self.processes), self.schedule.algorithm),
+        count = len(self.processes)
+        self.text.draw(surface, "%d patient%s, %s" % (count, "" if count == 1 else "s",
+                                                     self.schedule.algorithm),
                        (card.x + 32, card.y + 46), size=22, color=theme.TEXT, bold=True)
         if self.schedule.quantum:
             self.text.draw(surface, "time quantum %d" % self.schedule.quantum,
