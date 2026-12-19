@@ -77,7 +77,9 @@ class App:
         pygame.display.set_caption("CPU Scheduling GUI - Emergency Department")
         self.scale = display_scale()
         ui.set_scale(self.scale)
-        self.window = pygame.display.set_mode(self._window_size())
+        self.fullscreen = False
+        self.windowed_size = self._window_size()
+        self.window = pygame.display.set_mode(self.windowed_size, pygame.RESIZABLE)
         self.canvas = pygame.Surface((ui.scaled(theme.CANVAS_W), ui.scaled(theme.CANVAS_H)))
         self.timer = pygame.time.Clock()
         self.fonts = ui.Fonts()
@@ -247,9 +249,45 @@ class App:
         """
         return ui.scaled(theme.CANVAS_W), ui.scaled(theme.CANVAS_H)
 
+    def fit(self):
+        """How the canvas is placed in the window right now.
+
+        The layout keeps its 16:10 proportions whatever the window is: the
+        canvas is scaled by one factor for both axes and centred, with a
+        margin at the sides when the window is a different shape. Filling the
+        screen with F11 or maximising the window therefore never cuts anything
+        off and never stretches the drawing out of shape.
+        """
+        window_w, window_h = self.window.get_size()
+        canvas_w, canvas_h = self.canvas.get_size()
+        if window_w <= 0 or window_h <= 0:
+            return 1.0, (0.0, 0.0)
+        factor = min(window_w / float(canvas_w), window_h / float(canvas_h))
+        offset = ((window_w - canvas_w * factor) / 2.0,
+                  (window_h - canvas_h * factor) / 2.0)
+        return factor, offset
+
+    def toggle_fullscreen(self):
+        """F11: fill the screen, then F11 again to go back to the window."""
+        self.fullscreen = not self.fullscreen
+        if self.fullscreen:
+            self.windowed_size = self.window.get_size()
+            self.window = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.window = pygame.display.set_mode(self.windowed_size, pygame.RESIZABLE)
+
+    def _resize(self, width, height):
+        """The window was dragged or maximised: keep the layout, refit it."""
+        if self.fullscreen or width <= 0 or height <= 0:
+            return
+        self.windowed_size = (width, height)
+        self.window = pygame.display.set_mode(self.windowed_size, pygame.RESIZABLE)
+
     def _canvas_position(self, position):
         """Window pixels to layout units, so clicks land where they look."""
-        return (position[0] / ui.SCALE, position[1] / ui.SCALE)
+        factor, (offset_x, offset_y) = self.fit()
+        return ((position[0] - offset_x) / factor / ui.SCALE,
+                (position[1] - offset_y) / factor / ui.SCALE)
 
     def handle_event(self, event):
         """Send one event through the same path the window loop uses."""
@@ -261,6 +299,12 @@ class App:
         if event.type in (pygame.MOUSEMOTION, pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
             event.pos = self._canvas_position(event.pos)
             event.pos = ui.mirror_point(event.pos)
+        if event.type == pygame.VIDEORESIZE:
+            self._resize(event.w, event.h)
+            return
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+            self.toggle_fullscreen()
+            return
         if event.type == pygame.KEYDOWN and event.key == pygame.K_t:
             self.toggle_theme()
             return
@@ -281,10 +325,19 @@ class App:
             self.canvas.fill(theme.BG)
             self.screen.draw(self.canvas)
             self.draw_pills(self.canvas)
-            if self.window.get_size() != self.canvas.get_size():
-                pygame.transform.smoothscale(self.canvas, self.window.get_size(), self.window)
-            else:
-                self.window.blit(self.canvas, (0, 0))
+            self.present()
             pygame.display.flip()
 
         pygame.quit()
+
+    def present(self):
+        """Put the canvas on the screen, fitted and centred in the window."""
+        factor, (offset_x, offset_y) = self.fit()
+        if factor == 1.0 and offset_x == 0 and offset_y == 0:
+            self.window.blit(self.canvas, (0, 0))
+            return
+        width = max(1, int(round(self.canvas.get_width() * factor)))
+        height = max(1, int(round(self.canvas.get_height() * factor)))
+        self.window.fill((0, 0, 0))
+        self.window.blit(pygame.transform.smoothscale(self.canvas, (width, height)),
+                         (int(round(offset_x)), int(round(offset_y))))
